@@ -15,6 +15,10 @@ import { createProfileService } from './modules/profiles/profile_service.js';
 import { createRecipeModule } from './modules/recipes/recipe_module.js';
 import { createRecipeRepository } from './modules/recipes/recipe_repository.js';
 import { createRecipeService } from './modules/recipes/recipe_service.js';
+import { createShareModules } from './modules/sharing/share_module.js';
+import { createShareRepository } from './modules/sharing/share_repository.js';
+import { createShareService } from './modules/sharing/share_service.js';
+import { buildShareUrl } from './modules/sharing/share_url.js';
 import { createUserRepository } from './modules/users/user_repository.js';
 import { createAuthMiddleware } from './shared/auth/auth_middleware.js';
 import { createTokenService } from './shared/auth/token_service.js';
@@ -53,11 +57,23 @@ export const buildModules = (
   const categories = createCategoryRepository(db);
   const recipeRepository = createRecipeRepository(db);
   const follows = createFollowRepository(db);
+  const shares = createShareRepository(db);
   const recipeService = createRecipeService({
     recipes: recipeRepository,
     categories,
     storage: external.storage,
     followLookup: follows.findFollowedAmong,
+    canReadThroughShare: shares.isSharedWith,
+    resolveShareUrl: (record) => (record.shareToken ? buildShareUrl(config.appUrl, record.shareToken) : null),
+  });
+  const shareService = createShareService({
+    recipes: recipeRepository,
+    shares,
+    users,
+    recipeService,
+    followLookup: follows.findFollowedAmong,
+    storage: external.storage,
+    appUrl: config.appUrl,
   });
   const profileService = createProfileService({
     users,
@@ -76,6 +92,7 @@ export const buildModules = (
     createAuthModule(authService),
     createAccountModule({ service: accountService, auth, imageUpload }),
     createCategoryModule(categories),
+    ...createShareModules(shareService, auth),
     createRecipeModule({ service: recipeService, auth, imageUpload }),
     createProfileModule(profileService, auth),
   ];

@@ -17,7 +17,6 @@ export interface RecipeModuleDependencies {
   service: RecipeService;
   auth: AuthMiddleware;
   imageUpload: RequestHandler;
-  extend?: (router: Router) => void;
 }
 
 export const parseRecipeId = (value: unknown): string => {
@@ -28,7 +27,7 @@ export const parseRecipeId = (value: unknown): string => {
   return parsed.data;
 };
 
-export const createRecipeModule = ({ service, auth, imageUpload, extend }: RecipeModuleDependencies): ApiModule => {
+export const createRecipeModule = ({ service, auth, imageUpload }: RecipeModuleDependencies): ApiModule => {
   const router = Router();
   const uploadLimiter = createRateLimiter({ windowMs: UPLOAD_RATE_WINDOW_MS, limit: UPLOAD_RATE_LIMIT });
 
@@ -46,8 +45,6 @@ export const createRecipeModule = ({ service, auth, imageUpload, extend }: Recip
     const input = RECIPE_INPUT_SCHEMA.parse(req.body);
     res.status(201).json(await service.create(getAuthenticatedUserId(req), input));
   });
-
-  extend?.(router);
 
   router.get('/:recipeId', auth.optionalAuth, async (req, res) => {
     res.json(await service.get(parseRecipeId(req.params.recipeId), req.userId ?? null));

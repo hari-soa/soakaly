@@ -16,6 +16,7 @@ const RECIPE_SELECT = `
     r.image_path AS "imagePath",
     r.source_url AS "sourceUrl",
     r.visibility,
+    r.share_token AS "shareToken",
     r.created_at AS "createdAt",
     r.updated_at AS "updatedAt",
     r.owner_id AS "ownerId",
@@ -41,6 +42,10 @@ export interface RecipeRepository {
   remove: (id: string) => Promise<void>;
   findPage: (criteria: RecipeCriteria, page: PageRequest) => Promise<RecipePageResult>;
   count: (criteria: RecipeCriteria) => Promise<number>;
+  findByShareToken: (token: string) => Promise<RecipeRecord | null>;
+  ensureShareToken: (id: string, candidateToken: string) => Promise<string>;
+  clearShareToken: (id: string) => Promise<void>;
+  findSharedWithUser: (userId: string, page: PageRequest) => Promise<RecipePageResult>;
   listImagePathsByOwner: (ownerId: string) => Promise<string[]>;
 }
 
@@ -109,6 +114,39 @@ export const createRecipeRepository = (db: Database): RecipeRepository => {
     return { records: result.rows, total };
   };
 
+  const findByShareToken = async (token: string) => {
+    const result = await db.query<RecipeRecord>(`${RECIPE_SELECT} WHERE r.share_token = $1`, [token]);
+    return result.rows[0] ?? null;
+  };
+
+  const ensureShareToken = async (id: string, candidateToken: string) => {
+    const result = await db.query<{ shareToken: string }>(
+      'UPDATE recipes SET share_token = COALESCE(share_token, $2) WHERE id = $1 RETURNING share_token AS "shareToken"',
+      [id, candidateToken],
+    );
+    return (result.rows[0] as { shareToken: string }).shareToken;
+  };
+
+  const clearShareToken = async (id: string) => {
+    await db.query('UPDATE recipes SET share_token = NULL WHERE id = $1', [id]);
+  };
+
+  const findSharedWithUser = async (userId: string, page: PageRequest) => {
+    const totalResult = await db.query<{ total: number }>(
+      'SELECT count(*)::int AS total FROM recipe_shares WHERE recipient_id = $1',
+      [userId],
+    );
+    const result = await db.query<RecipeRecord>(
+      `${RECIPE_SELECT}
+       JOIN recipe_shares s ON s.recipe_id = r.id
+       WHERE s.recipient_id = $1
+       ORDER BY s.created_at DESC, r.id DESC
+       LIMIT $2 OFFSET $3`,
+      [userId, page.limit, page.offset],
+    );
+    return { records: result.rows, total: totalResult.rows[0]?.total ?? 0 };
+  };
+
   const listImagePathsByOwner = async (ownerId: string) => {
     const result = await db.query<{ imagePath: string }>(
       'SELECT image_path AS "imagePath" FROM recipes WHERE owner_id = $1 AND image_path IS NOT NULL',
@@ -117,5 +155,18 @@ export const createRecipeRepository = (db: Database): RecipeRepository => {
     return result.rows.map((row) => row.imagePath);
   };
 
-  return { create, findById, replace, setImagePath, remove, findPage, count, listImagePathsByOwner };
+  return {
+    create,
+    findById,
+    replace,
+    setImagePath,
+    remove,
+    findPage,
+    count,
+    findByShareToken,
+    ensureShareToken,
+    clearShareToken,
+    findSharedWithUser,
+    listImagePathsByOwner,
+  };
 };

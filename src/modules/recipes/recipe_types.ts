@@ -24,6 +24,7 @@ export interface RecipeInput extends RecipeContent {
 export interface RecipeRecord extends RecipeContent {
   id: string;
   imagePath: string | null;
+  shareToken: string | null;
   visibility: Visibility;
   createdAt: Date;
   updatedAt: Date;

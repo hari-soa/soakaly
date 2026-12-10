@@ -21,8 +21,8 @@ export const unauthorized = (message = 'Authentication required'): AppError =>
 export const forbidden = (message = 'You are not allowed to do this'): AppError =>
   new AppError(403, 'FORBIDDEN', message);
 
-export const notFound = (message = 'Resource not found'): AppError =>
-  new AppError(404, 'NOT_FOUND', message);
+export const notFound = (message = 'Resource not found', details?: unknown): AppError =>
+  new AppError(404, 'NOT_FOUND', message, details);
 
 export const conflict = (message: string): AppError => new AppError(409, 'CONFLICT', message);
 
