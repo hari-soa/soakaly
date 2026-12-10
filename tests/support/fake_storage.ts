@@ -15,6 +15,15 @@ export const createFakeStorage = (): FakeStorage => {
       files.set(path, buffer);
       return path;
     },
+    copy: async (path, folder) => {
+      const source = path ? files.get(path) : undefined;
+      if (!path || !source) {
+        return null;
+      }
+      const copiedPath = `${folder}/${randomUUID()}.${path.split('.').pop()}`;
+      files.set(copiedPath, Buffer.from(source));
+      return copiedPath;
+    },
     remove: async (path) => {
       if (path) {
         files.delete(path);
