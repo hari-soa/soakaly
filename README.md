@@ -71,6 +71,8 @@ src/modules/auth/      Google and Apple sign in, registration, username availabi
 src/modules/account/   Private account data, avatar and account deletion
 src/modules/categories/ The fixed list of recipe categories
 src/modules/recipes/   Recipe library: repository, query builder, service and routes
+src/modules/follows/   Follow relations and follower lists
+src/modules/profiles/  Public profiles, follow routes and the recipes shown on a profile
 src/docs/              Swagger UI router
 src/app.ts             Express application factory
 src/container.ts       Wiring of modules and dependencies
@@ -83,4 +85,5 @@ tests/                 Unit tests, with an in-memory PostgreSQL (PGlite) for dat
 - Complete API specification in `openapi.yml`, checked by a test for references, operation ids and path parameters.
 - Authentication: Google and Apple sign in with identity token verification, registration with a unique username, and 30 day access tokens. The auth routes are limited to 30 requests per 15 minutes per address.
 - Recipes: create, read, replace and delete recipes with a fixed list of categories (drinks, pastry, viennoiserie, meal, starter, dessert, bread, sauce, snack, other), ingredients and steps, a result picture, private or public visibility, filtering of the library by category, visibility and text, and a copy action that duplicates a readable recipe, picture included, into the library of the caller.
+- Profiles and follows: public profile with follower, following and recipe counts, follow and unfollow, follower and following lists that tell which people the caller follows, and the recipe grid of a profile (public recipes for visitors, every recipe for the owner).
 - Account: private profile fields, profile photo upload (JPEG, PNG, WebP or GIF, checked by file signature), username change and account deletion that also removes the stored images.
