@@ -40,6 +40,7 @@ export interface RecipeRepository {
   setImagePath: (id: string, imagePath: string | null) => Promise<RecipeRecord | null>;
   remove: (id: string) => Promise<void>;
   findPage: (criteria: RecipeCriteria, page: PageRequest) => Promise<RecipePageResult>;
+  count: (criteria: RecipeCriteria) => Promise<number>;
   listImagePathsByOwner: (ownerId: string) => Promise<string[]>;
 }
 
@@ -90,16 +91,22 @@ export const createRecipeRepository = (db: Database): RecipeRepository => {
     await db.query('DELETE FROM recipes WHERE id = $1', [id]);
   };
 
+  const count = async (criteria: RecipeCriteria) => {
+    const { where, values } = buildRecipeQuery(criteria);
+    const result = await db.query<{ total: number }>(`SELECT count(*)::int AS total FROM recipes r ${where}`, values);
+    return result.rows[0]?.total ?? 0;
+  };
+
   const findPage = async (criteria: RecipeCriteria, page: PageRequest) => {
     const { where, values } = buildRecipeQuery(criteria);
-    const totalResult = await db.query<{ total: number }>(`SELECT count(*)::int AS total FROM recipes r ${where}`, values);
+    const total = await count(criteria);
     const limitPlaceholder = `$${values.length + 1}`;
     const offsetPlaceholder = `$${values.length + 2}`;
     const result = await db.query<RecipeRecord>(
       `${RECIPE_SELECT} ${where} ${NEWEST_FIRST} LIMIT ${limitPlaceholder} OFFSET ${offsetPlaceholder}`,
       [...values, page.limit, page.offset],
     );
-    return { records: result.rows, total: totalResult.rows[0]?.total ?? 0 };
+    return { records: result.rows, total };
   };
 
   const listImagePathsByOwner = async (ownerId: string) => {
@@ -110,5 +117,5 @@ export const createRecipeRepository = (db: Database): RecipeRepository => {
     return result.rows.map((row) => row.imagePath);
   };
 
-  return { create, findById, replace, setImagePath, remove, findPage, listImagePathsByOwner };
+  return { create, findById, replace, setImagePath, remove, findPage, count, listImagePathsByOwner };
 };
