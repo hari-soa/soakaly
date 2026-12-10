@@ -35,7 +35,10 @@ export const unsupportedMediaType = (message: string): AppError =>
 export const unprocessable = (message: string, details?: unknown): AppError =>
   new AppError(422, 'UNPROCESSABLE', message, details);
 
-export const badGateway = (message: string): AppError => new AppError(502, 'BAD_GATEWAY', message);
+export const tooManyRequests = (message = 'Too many requests, try again later'): AppError =>
+  new AppError(429, 'TOO_MANY_REQUESTS', message);
+
+export const badGateway =(message: string): AppError => new AppError(502, 'BAD_GATEWAY', message);
 
 export const serviceUnavailable = (message: string): AppError =>
   new AppError(503, 'SERVICE_UNAVAILABLE', message);
