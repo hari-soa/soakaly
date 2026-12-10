@@ -38,6 +38,18 @@ describe('local file storage', () => {
     expect(existsSync(join(directory, path))).toBe(false);
   });
 
+  it('copies a file into another folder with its own name', async () => {
+    const { directory, storage } = await buildStorage();
+    const path = await storage.save('recipes', { buffer: Buffer.from('poster'), extension: 'jpg' });
+
+    const copiedPath = await storage.copy(path, 'recipes');
+
+    expect(copiedPath).not.toBe(path);
+    expect(copiedPath).toMatch(/^recipes\/[0-9a-f-]{36}\.jpg$/);
+    expect((await readFile(join(directory, copiedPath as string))).toString()).toBe('poster');
+    expect(await storage.copy(null, 'recipes')).toBeNull();
+  });
+
   it('refuses to leave the uploads folder', async () => {
     const { storage } = await buildStorage();
 

@@ -584,7 +584,7 @@ paths:
       tags: [Recipes]
       operationId: copyRecipe
       summary: Copy a readable recipe into the library of the signed in user
-      description: The copy is private and keeps the source url of the original when there is one.
+      description: The copy is private and keeps the picture and the source url of the original when there are some.
       security:
         - bearerAuth: []
       parameters:

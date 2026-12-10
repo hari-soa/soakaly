@@ -7,6 +7,11 @@ import { createAuthModule } from './modules/auth/auth_module.js';
 import { createAuthService } from './modules/auth/auth_service.js';
 import { createAppleVerifier, createGoogleVerifier } from './modules/auth/identity_verifier.js';
 import type { IdentityVerifier } from './modules/auth/identity_verifier.js';
+import { createCategoryModule } from './modules/categories/category_module.js';
+import { createCategoryRepository } from './modules/categories/category_repository.js';
+import { createRecipeModule } from './modules/recipes/recipe_module.js';
+import { createRecipeRepository } from './modules/recipes/recipe_repository.js';
+import { createRecipeService } from './modules/recipes/recipe_service.js';
 import { createUserRepository } from './modules/users/user_repository.js';
 import { createAuthMiddleware } from './shared/auth/auth_middleware.js';
 import { createTokenService } from './shared/auth/token_service.js';
@@ -42,10 +47,19 @@ export const buildModules = (
   const imageUpload = createImageUploadMiddleware(config.maxImageBytes);
 
   const authService = createAuthService({ users, tokens, storage: external.storage, verifiers: external.verifiers });
-  const accountService = createAccountService({ users, storage: external.storage });
+  const categories = createCategoryRepository(db);
+  const recipeRepository = createRecipeRepository(db);
+  const recipeService = createRecipeService({ recipes: recipeRepository, categories, storage: external.storage });
+  const accountService = createAccountService({
+    users,
+    storage: external.storage,
+    listOwnedImagePaths: recipeService.listOwnedImagePaths,
+  });
 
   return [
     createAuthModule(authService),
     createAccountModule({ service: accountService, auth, imageUpload }),
+    createCategoryModule(categories),
+    createRecipeModule({ service: recipeService, auth, imageUpload }),
   ];
 };
