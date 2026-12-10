@@ -1,0 +1,95 @@
+import { z } from 'zod';
+
+const ENV_SCHEMA = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(3000),
+  DB_HOST: z.string().min(1).default('localhost'),
+  DB_PORT: z.coerce.number().int().positive().default(5432),
+  DB_NAME: z.string().min(1),
+  DB_USER: z.string().min(1),
+  DB_PASSWORD: z.string(),
+  JWT_TOKEN: z.string().min(32),
+  JWT_EXPIRES_IN: z.string().min(2).default('30d'),
+  CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
+  APP_URL: z.url().default('http://localhost:5173'),
+  PUBLIC_API_URL: z.url().default('http://localhost:3000'),
+  UPLOADS_DIR: z.string().min(1).default('uploads'),
+  MAX_IMAGE_MB: z.coerce.number().positive().default(5),
+  MAX_AI_FILE_MB: z.coerce.number().positive().default(30),
+  GOOGLE_CLIENT_ID: z.string().default(''),
+  APPLE_CLIENT_ID: z.string().default(''),
+  AI_PROVIDER: z.enum(['anthropic', 'openai']).default('anthropic'),
+  AI_API_KEY: z.string().default(''),
+  AI_MODEL: z.string().default(''),
+});
+
+export interface AppConfig {
+  nodeEnv: 'development' | 'test' | 'production';
+  port: number;
+  database: {
+    host: string;
+    port: number;
+    name: string;
+    user: string;
+    password: string;
+  };
+  jwt: {
+    secret: string;
+    expiresIn: string;
+  };
+  corsOrigins: string[];
+  appUrl: string;
+  publicApiUrl: string;
+  uploadsDir: string;
+  maxImageBytes: number;
+  maxAiFileBytes: number;
+  googleClientId: string;
+  appleClientId: string;
+  ai: {
+    provider: 'anthropic' | 'openai';
+    apiKey: string;
+    model: string;
+  };
+}
+
+const BYTES_PER_MEGABYTE = 1024 * 1024;
+
+const DEFAULT_AI_MODELS = {
+  anthropic: 'claude-sonnet-5-5',
+  openai: 'gpt-4o',
+} as const;
+
+const trimTrailingSlash = (value: string): string => value.replace(/\/+$/, '');
+
+export const loadConfig = (source: NodeJS.ProcessEnv = process.env): AppConfig => {
+  const env = ENV_SCHEMA.parse(source);
+
+  return {
+    nodeEnv: env.NODE_ENV,
+    port: env.PORT,
+    database: {
+      host: env.DB_HOST,
+      port: env.DB_PORT,
+      name: env.DB_NAME,
+      user: env.DB_USER,
+      password: env.DB_PASSWORD,
+    },
+    jwt: {
+      secret: env.JWT_TOKEN,
+      expiresIn: env.JWT_EXPIRES_IN,
+    },
+    corsOrigins: env.CORS_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean),
+    appUrl: trimTrailingSlash(env.APP_URL),
+    publicApiUrl: trimTrailingSlash(env.PUBLIC_API_URL),
+    uploadsDir: env.UPLOADS_DIR,
+    maxImageBytes: Math.round(env.MAX_IMAGE_MB * BYTES_PER_MEGABYTE),
+    maxAiFileBytes: Math.round(env.MAX_AI_FILE_MB * BYTES_PER_MEGABYTE),
+    googleClientId: env.GOOGLE_CLIENT_ID,
+    appleClientId: env.APPLE_CLIENT_ID,
+    ai: {
+      provider: env.AI_PROVIDER,
+      apiKey: env.AI_API_KEY,
+      model: env.AI_MODEL || DEFAULT_AI_MODELS[env.AI_PROVIDER],
+    },
+  };
+};

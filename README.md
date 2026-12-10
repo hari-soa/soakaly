@@ -1,3 +1,66 @@
 # Soakaly API
 
 Backend of Soakaly, a recipe notebook where an AI writes the recipe from a link or a file.
+
+## Stack
+
+- Node.js 22, TypeScript, Express 5
+- PostgreSQL with plain SQL migrations
+- OpenAPI 3.1 specification in `openapi.yml`
+- Vitest and Supertest for tests
+
+## Getting started
+
+1. Install dependencies with `npm install`.
+2. Create a PostgreSQL database and copy `.env.example` to `.env`, then fill in the values.
+3. Apply the migrations with `npm run migrate`.
+4. Start the API with `npm run dev`. It listens on the port defined by `PORT` (3000 by default).
+
+## Scripts
+
+| Script | Purpose |
+| --- | --- |
+| `npm run dev` | Start the API with automatic reload |
+| `npm run build` | Compile TypeScript to `dist` |
+| `npm start` | Run the compiled API |
+| `npm run migrate` | Apply pending SQL migrations from `migrations` |
+| `npm run typecheck` | Type-check sources and tests |
+| `npm test` | Run the unit tests |
+
+## Environment variables
+
+| Variable | Description | Default |
+| --- | --- | --- |
+| `PORT` | HTTP port | `3000` |
+| `DB_HOST`, `DB_PORT` | PostgreSQL address | `localhost`, `5432` |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD` | PostgreSQL credentials | required |
+| `JWT_TOKEN` | Secret used to sign access tokens (32 characters minimum) | required |
+| `JWT_EXPIRES_IN` | Lifetime of access tokens | `30d` |
+| `CORS_ORIGIN` | Comma separated list of allowed web origins | `http://localhost:5173` |
+| `APP_URL` | Public url of the web app, used to build share links | `http://localhost:5173` |
+| `PUBLIC_API_URL` | Public url of this API, used to build media urls | `http://localhost:3000` |
+| `UPLOADS_DIR` | Folder where uploaded images are stored | `uploads` |
+| `MAX_IMAGE_MB`, `MAX_AI_FILE_MB` | Upload size limits | `5`, `30` |
+| `GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID` | Client ids used to verify sign-in tokens | empty |
+| `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | AI provider (`anthropic` or `openai`), key and model | `anthropic`, empty, provider default |
+
+## API documentation
+
+The OpenAPI specification is `openapi.yml`. When the API runs, it is served as a raw file at `/openapi.yml` and as an interactive page at `/docs`.
+
+## Project structure
+
+```
+migrations/        SQL migrations applied in file name order
+src/config/        Environment loading and validation
+src/db/            Connection pool and migration runner
+src/shared/        Errors, middleware and pagination helpers
+src/docs/          Swagger UI router
+src/app.ts         Express application factory
+src/container.ts   Wiring of modules and dependencies
+tests/             Unit tests
+```
+
+## Features
+
+- Project foundation: configuration, database connection, migrations, error handling and API docs.
