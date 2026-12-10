@@ -1,0 +1,9 @@
+export const PNG_IMAGE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+
+export const JPEG_IMAGE = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+
+export const GIF_IMAGE = Buffer.from('GIF89a000000', 'ascii');
+
+export const WEBP_IMAGE = Buffer.from('RIFF0000WEBPVP8 ', 'ascii');
+
+export const TEXT_FILE = Buffer.from('this is not an image', 'ascii');
