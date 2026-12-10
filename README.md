@@ -60,17 +60,24 @@ The OpenAPI specification is `openapi.yml`. When the API runs, it is served as a
 ## Project structure
 
 ```
-migrations/        SQL migrations applied in file name order
-src/config/        Environment loading and validation
-src/db/            Connection pool and migration runner
-src/shared/        Errors, middleware and pagination helpers
-src/docs/          Swagger UI router
-src/app.ts         Express application factory
-src/container.ts   Wiring of modules and dependencies
-tests/             Unit tests
+migrations/            SQL migrations applied in file name order
+src/config/            Environment loading and validation
+src/db/                Connection pool, migration runner and database errors
+src/shared/auth/       Access and registration tokens, authentication middleware
+src/shared/storage/    Image storage on disk and image upload validation
+src/shared/            Errors, middleware and pagination helpers
+src/modules/users/     User repository, schemas and mapping shared by the modules
+src/modules/auth/      Google and Apple sign in, registration, username availability
+src/modules/account/   Private account data, avatar and account deletion
+src/docs/              Swagger UI router
+src/app.ts             Express application factory
+src/container.ts       Wiring of modules and dependencies
+tests/                 Unit tests, with an in-memory PostgreSQL (PGlite) for database tests
 ```
 
 ## Features
 
 - Project foundation: configuration, database connection, migrations, error handling and API docs.
 - Complete API specification in `openapi.yml`, checked by a test for references, operation ids and path parameters.
+- Authentication: Google and Apple sign in with identity token verification, registration with a unique username, and 30 day access tokens. The auth routes are limited to 30 requests per 15 minutes per address.
+- Account: private profile fields, profile photo upload (JPEG, PNG, WebP or GIF, checked by file signature), username change and account deletion that also removes the stored images.
