@@ -9,6 +9,9 @@ import { createAppleVerifier, createGoogleVerifier } from './modules/auth/identi
 import type { IdentityVerifier } from './modules/auth/identity_verifier.js';
 import { createCategoryModule } from './modules/categories/category_module.js';
 import { createCategoryRepository } from './modules/categories/category_repository.js';
+import { createFollowRepository } from './modules/follows/follow_repository.js';
+import { createProfileModule } from './modules/profiles/profile_module.js';
+import { createProfileService } from './modules/profiles/profile_service.js';
 import { createRecipeModule } from './modules/recipes/recipe_module.js';
 import { createRecipeRepository } from './modules/recipes/recipe_repository.js';
 import { createRecipeService } from './modules/recipes/recipe_service.js';
@@ -49,7 +52,20 @@ export const buildModules = (
   const authService = createAuthService({ users, tokens, storage: external.storage, verifiers: external.verifiers });
   const categories = createCategoryRepository(db);
   const recipeRepository = createRecipeRepository(db);
-  const recipeService = createRecipeService({ recipes: recipeRepository, categories, storage: external.storage });
+  const follows = createFollowRepository(db);
+  const recipeService = createRecipeService({
+    recipes: recipeRepository,
+    categories,
+    storage: external.storage,
+    followLookup: follows.findFollowedAmong,
+  });
+  const profileService = createProfileService({
+    users,
+    follows,
+    recipes: recipeRepository,
+    recipeService,
+    storage: external.storage,
+  });
   const accountService = createAccountService({
     users,
     storage: external.storage,
@@ -61,5 +77,6 @@ export const buildModules = (
     createAccountModule({ service: accountService, auth, imageUpload }),
     createCategoryModule(categories),
     createRecipeModule({ service: recipeService, auth, imageUpload }),
+    createProfileModule(profileService, auth),
   ];
 };
