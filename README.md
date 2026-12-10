@@ -74,6 +74,7 @@ src/modules/recipes/   Recipe library: repository, query builder, service and ro
 src/modules/follows/   Follow relations and follower lists
 src/modules/profiles/  Public profiles, follow routes and the recipes shown on a profile
 src/modules/sharing/   External share links, sharing with users and the shared with me list
+src/modules/search/    Search of users and of public recipes
 src/docs/              Swagger UI router
 src/app.ts             Express application factory
 src/container.ts       Wiring of modules and dependencies
@@ -88,4 +89,5 @@ tests/                 Unit tests, with an in-memory PostgreSQL (PGlite) for dat
 - Recipes: create, read, replace and delete recipes with a fixed list of categories (drinks, pastry, viennoiserie, meal, starter, dessert, bread, sauce, snack, other), ingredients and steps, a result picture, private or public visibility, filtering of the library by category, visibility and text, and a copy action that duplicates a readable recipe, picture included, into the library of the caller.
 - Profiles and follows: public profile with follower, following and recipe counts, follow and unfollow, follower and following lists that tell which people the caller follows, and the recipe grid of a profile (public recipes for visitors, every recipe for the owner).
 - Sharing: an external share link per recipe (24 character random token, revocable, opened without an account), sharing a recipe with one or several users by username, a list of recipes shared with the caller, and a copy action for recipients. A recipient can read and copy a recipe but never change it.
+- Search: people by username or profile name (exact match first, then prefix, then contains) and public recipes by title or ingredient with a category filter. Private fields such as first and last name are never searched. Limited to 60 requests per minute per address.
 - Account: private profile fields, profile photo upload (JPEG, PNG, WebP or GIF, checked by file signature), username change and account deletion that also removes the stored images.

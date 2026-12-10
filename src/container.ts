@@ -15,6 +15,9 @@ import { createProfileService } from './modules/profiles/profile_service.js';
 import { createRecipeModule } from './modules/recipes/recipe_module.js';
 import { createRecipeRepository } from './modules/recipes/recipe_repository.js';
 import { createRecipeService } from './modules/recipes/recipe_service.js';
+import { createSearchModule } from './modules/search/search_module.js';
+import { createSearchRepository } from './modules/search/search_repository.js';
+import { createSearchService } from './modules/search/search_service.js';
 import { createShareModules } from './modules/sharing/share_module.js';
 import { createShareRepository } from './modules/sharing/share_repository.js';
 import { createShareService } from './modules/sharing/share_service.js';
@@ -75,6 +78,13 @@ export const buildModules = (
     storage: external.storage,
     appUrl: config.appUrl,
   });
+  const searchService = createSearchService({
+    search: createSearchRepository(db),
+    recipes: recipeRepository,
+    recipeService,
+    followLookup: follows.findFollowedAmong,
+    storage: external.storage,
+  });
   const profileService = createProfileService({
     users,
     follows,
@@ -95,5 +105,6 @@ export const buildModules = (
     ...createShareModules(shareService, auth),
     createRecipeModule({ service: recipeService, auth, imageUpload }),
     createProfileModule(profileService, auth),
+    createSearchModule(searchService, auth),
   ];
 };
