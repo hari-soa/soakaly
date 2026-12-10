@@ -1,0 +1,114 @@
+import type { Database } from '../../db/pool.js';
+import type { PageRequest } from '../../shared/http/pagination.js';
+import { buildRecipeQuery } from './recipe_query.js';
+import type { RecipeCriteria } from './recipe_query.js';
+import type { RecipeContent, RecipeInput, RecipeRecord } from './recipe_types.js';
+
+const RECIPE_SELECT = `
+  SELECT
+    r.id,
+    r.title,
+    r.category_slug AS category,
+    r.servings,
+    r.prep_time_minutes AS "prepTimeMinutes",
+    r.ingredients,
+    r.steps,
+    r.image_path AS "imagePath",
+    r.source_url AS "sourceUrl",
+    r.visibility,
+    r.created_at AS "createdAt",
+    r.updated_at AS "updatedAt",
+    r.owner_id AS "ownerId",
+    u.username AS "ownerUsername",
+    u.profile_name AS "ownerProfileName",
+    u.avatar_path AS "ownerAvatarPath"
+  FROM recipes r
+  JOIN users u ON u.id = r.owner_id
+`;
+
+const NEWEST_FIRST = 'ORDER BY r.created_at DESC, r.id DESC';
+
+export interface RecipePageResult {
+  records: RecipeRecord[];
+  total: number;
+}
+
+export interface RecipeRepository {
+  create: (ownerId: string, input: RecipeInput, imagePath?: string | null) => Promise<RecipeRecord>;
+  findById: (id: string) => Promise<RecipeRecord | null>;
+  replace: (id: string, input: RecipeInput) => Promise<RecipeRecord | null>;
+  setImagePath: (id: string, imagePath: string | null) => Promise<RecipeRecord | null>;
+  remove: (id: string) => Promise<void>;
+  findPage: (criteria: RecipeCriteria, page: PageRequest) => Promise<RecipePageResult>;
+  listImagePathsByOwner: (ownerId: string) => Promise<string[]>;
+}
+
+const serializeContent = (content: RecipeContent) => [
+  content.title,
+  content.category,
+  content.servings,
+  content.prepTimeMinutes,
+  JSON.stringify(content.ingredients),
+  JSON.stringify(content.steps),
+  content.sourceUrl,
+];
+
+export const createRecipeRepository = (db: Database): RecipeRepository => {
+  const findById = async (id: string) => {
+    const result = await db.query<RecipeRecord>(`${RECIPE_SELECT} WHERE r.id = $1`, [id]);
+    return result.rows[0] ?? null;
+  };
+
+  const create = async (ownerId: string, input: RecipeInput, imagePath: string | null = null) => {
+    const result = await db.query<{ id: string }>(
+      `INSERT INTO recipes
+         (owner_id, title, category_slug, servings, prep_time_minutes, ingredients, steps, source_url, visibility, image_path)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, $9, $10)
+       RETURNING id`,
+      [ownerId, ...serializeContent(input), input.visibility, imagePath],
+    );
+    return (await findById((result.rows[0] as { id: string }).id)) as RecipeRecord;
+  };
+
+  const replace = async (id: string, input: RecipeInput) => {
+    const result = await db.query(
+      `UPDATE recipes
+       SET title = $2, category_slug = $3, servings = $4, prep_time_minutes = $5,
+           ingredients = $6::jsonb, steps = $7::jsonb, source_url = $8, visibility = $9, updated_at = now()
+       WHERE id = $1`,
+      [id, ...serializeContent(input), input.visibility],
+    );
+    return result.rowCount ? findById(id) : null;
+  };
+
+  const setImagePath = async (id: string, imagePath: string | null) => {
+    const result = await db.query('UPDATE recipes SET image_path = $2, updated_at = now() WHERE id = $1', [id, imagePath]);
+    return result.rowCount ? findById(id) : null;
+  };
+
+  const remove = async (id: string) => {
+    await db.query('DELETE FROM recipes WHERE id = $1', [id]);
+  };
+
+  const findPage = async (criteria: RecipeCriteria, page: PageRequest) => {
+    const { where, values } = buildRecipeQuery(criteria);
+    const totalResult = await db.query<{ total: number }>(`SELECT count(*)::int AS total FROM recipes r ${where}`, values);
+    const limitPlaceholder = `$${values.length + 1}`;
+    const offsetPlaceholder = `$${values.length + 2}`;
+    const result = await db.query<RecipeRecord>(
+      `${RECIPE_SELECT} ${where} ${NEWEST_FIRST} LIMIT ${limitPlaceholder} OFFSET ${offsetPlaceholder}`,
+      [...values, page.limit, page.offset],
+    );
+    return { records: result.rows, total: totalResult.rows[0]?.total ?? 0 };
+  };
+
+  const listImagePathsByOwner = async (ownerId: string) => {
+    const result = await db.query<{ imagePath: string }>(
+      'SELECT image_path AS "imagePath" FROM recipes WHERE owner_id = $1 AND image_path IS NOT NULL',
+      [ownerId],
+    );
+    return result.rows.map((row) => row.imagePath);
+  };
+
+  return { create, findById, replace, setImagePath, remove, findPage, listImagePathsByOwner };
+};
