@@ -5,12 +5,31 @@ info:
   description: >-
     API of Soakaly, a recipe notebook where an AI writes the recipe from a link or a file.
     Every route is served under /api/v1 and answers JSON unless stated otherwise.
+    Images are served as static files under /uploads and exposed as absolute urls.
+    Recipes are private by default. A private recipe can still be opened by the people it was
+    shared with, or by anyone holding its share link.
 servers:
   - url: http://localhost:3000/api/v1
     description: Local development
 tags:
   - name: System
     description: Service health
+  - name: Auth
+    description: Sign in with Google or Apple and account registration
+  - name: Account
+    description: The signed in user and the private data of the account
+  - name: Users
+    description: Public profiles and follows
+  - name: Categories
+    description: Fixed list of recipe categories
+  - name: Recipes
+    description: The recipe library
+  - name: Sharing
+    description: Share links and sharing with other users
+  - name: Search
+    description: Search users and public recipes
+  - name: AI
+    description: Recipe drafts written by an AI from a link, a file or a text
 paths:
   /health:
     get:
@@ -29,6 +48,811 @@ paths:
                   status:
                     type: string
                     example: ok
+  /auth/google:
+    post:
+      tags: [Auth]
+      operationId: signInWithGoogle
+      summary: Sign in with a Google identity token
+      description: >-
+        Returns a session when the Google account is already registered. Otherwise returns a
+        short lived registration token to send to the register route.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentityTokenRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/AuthResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/apple:
+    post:
+      tags: [Auth]
+      operationId: signInWithApple
+      summary: Sign in with an Apple identity token
+      description: >-
+        Same behavior as the Google route. Apple only sends the name of the person on the first
+        authorization, so the client can forward it to prefill the registration.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/IdentityTokenRequest'
+                - type: object
+                  properties:
+                    firstName:
+                      type: string
+                      maxLength: 60
+                    lastName:
+                      type: string
+                      maxLength: 60
+      responses:
+        '200':
+          $ref: '#/components/responses/AuthResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: registerAccount
+      summary: Create the account after a first sign in
+      description: First name, last name and username are required. The username must be unique.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: The account was created and a session is open
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticatedSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/username-availability:
+    get:
+      tags: [Auth]
+      operationId: checkUsernameAvailability
+      summary: Tell whether a username can be taken
+      parameters:
+        - name: username
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Username'
+      responses:
+        '200':
+          description: Availability of the username
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available]
+                properties:
+                  available:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /me:
+    get:
+      tags: [Account]
+      operationId: getMe
+      summary: Get the signed in user with the private fields
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The signed in user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Account]
+      operationId: updateMe
+      summary: Update the profile of the signed in user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMeRequest'
+      responses:
+        '200':
+          description: The updated user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Account]
+      operationId: deleteMe
+      summary: Delete the account with its recipes, follows and shares
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The account was deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /me/avatar:
+    put:
+      tags: [Account]
+      operationId: setAvatar
+      summary: Replace the profile photo
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImageUpload'
+      responses:
+        '200':
+          description: The updated user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+    delete:
+      tags: [Account]
+      operationId: removeAvatar
+      summary: Go back to the default profile photo
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The updated user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /users/{username}:
+    get:
+      tags: [Users]
+      operationId: getProfile
+      summary: Get the public profile of a user
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/UsernamePath'
+      responses:
+        '200':
+          description: The public profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicProfile'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /users/{username}/recipes:
+    get:
+      tags: [Users]
+      operationId: listUserRecipes
+      summary: List the recipes shown on a profile
+      description: >-
+        Visitors see the public recipes. The owner of the profile sees every recipe of the library.
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/UsernamePath'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of recipes, newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipePage'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /users/{username}/follow:
+    put:
+      tags: [Users]
+      operationId: followUser
+      summary: Follow a user
+      description: Idempotent. Following yourself is refused.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UsernamePath'
+      responses:
+        '204':
+          description: The user is followed
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Users]
+      operationId: unfollowUser
+      summary: Stop following a user
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UsernamePath'
+      responses:
+        '204':
+          description: The user is not followed anymore
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /users/{username}/followers:
+    get:
+      tags: [Users]
+      operationId: listFollowers
+      summary: List the followers of a user
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/UsernamePath'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of users, most recent follow first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /users/{username}/following:
+    get:
+      tags: [Users]
+      operationId: listFollowing
+      summary: List the users followed by a user
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/UsernamePath'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of users, most recent follow first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /categories:
+    get:
+      tags: [Categories]
+      operationId: listCategories
+      summary: List the recipe categories
+      responses:
+        '200':
+          description: The categories in display order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Category'
+  /recipes:
+    get:
+      tags: [Recipes]
+      operationId: listMyRecipes
+      summary: List the recipes of the signed in user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: category
+          in: query
+          description: Comma separated category slugs. A recipe matches when it belongs to any of them.
+          schema:
+            type: string
+            example: drinks,pastry
+        - name: visibility
+          in: query
+          schema:
+            $ref: '#/components/schemas/Visibility'
+        - name: q
+          in: query
+          description: Text searched in the title and in the ingredient names
+          schema:
+            type: string
+            maxLength: 100
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of recipes, newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Recipes]
+      operationId: createRecipe
+      summary: Create a recipe
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeInput'
+      responses:
+        '201':
+          description: The created recipe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipe'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /recipes/shared-with-me:
+    get:
+      tags: [Sharing]
+      operationId: listRecipesSharedWithMe
+      summary: List the recipes other users shared with the signed in user
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of recipes, most recently shared first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /recipes/{recipeId}:
+    get:
+      tags: [Recipes]
+      operationId: getRecipe
+      summary: Get a recipe
+      description: >-
+        Allowed for the owner, for the people the recipe was shared with and for everyone when the
+        recipe is public. Any other caller receives a 404.
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      responses:
+        '200':
+          description: The recipe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipe'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Recipes]
+      operationId: updateRecipe
+      summary: Replace the content of a recipe
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeInput'
+      responses:
+        '200':
+          description: The updated recipe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipe'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Recipes]
+      operationId: deleteRecipe
+      summary: Delete a recipe
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      responses:
+        '204':
+          description: The recipe was deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /recipes/{recipeId}/image:
+    put:
+      tags: [Recipes]
+      operationId: setRecipeImage
+      summary: Replace the result picture of a recipe
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImageUpload'
+      responses:
+        '200':
+          description: The updated recipe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipe'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+    delete:
+      tags: [Recipes]
+      operationId: removeRecipeImage
+      summary: Remove the result picture of a recipe
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      responses:
+        '200':
+          description: The updated recipe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipe'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /recipes/{recipeId}/copy:
+    post:
+      tags: [Recipes]
+      operationId: copyRecipe
+      summary: Copy a readable recipe into the library of the signed in user
+      description: The copy is private and keeps the source url of the original when there is one.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      responses:
+        '201':
+          description: The new private recipe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipe'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /recipes/{recipeId}/share-link:
+    put:
+      tags: [Sharing]
+      operationId: createShareLink
+      summary: Create the external share link of a recipe
+      description: Idempotent. The same link is returned while it has not been revoked.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      responses:
+        '200':
+          description: The share link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareLink'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Sharing]
+      operationId: revokeShareLink
+      summary: Revoke the external share link of a recipe
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      responses:
+        '204':
+          description: The link does not work anymore
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /recipes/{recipeId}/shares:
+    get:
+      tags: [Sharing]
+      operationId: listRecipeShares
+      summary: List the users a recipe was shared with
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      responses:
+        '200':
+          description: The recipients
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Sharing]
+      operationId: shareRecipeWithUsers
+      summary: Share a recipe with one or several users
+      description: >-
+        All usernames are checked first. When one of them is unknown nothing is shared and the
+        unknown usernames are listed in the error details. Sharing with yourself is refused.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [usernames]
+              properties:
+                usernames:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    $ref: '#/components/schemas/Username'
+      responses:
+        '200':
+          description: Every recipient of the recipe after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /recipes/{recipeId}/shares/{username}:
+    delete:
+      tags: [Sharing]
+      operationId: unshareRecipe
+      summary: Stop sharing a recipe with a user
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+        - $ref: '#/components/parameters/UsernamePath'
+      responses:
+        '204':
+          description: The user cannot open the recipe through this share anymore
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /shared/{token}:
+    get:
+      tags: [Sharing]
+      operationId: getSharedRecipe
+      summary: Open a recipe from its external share link
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The recipe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipe'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /search/users:
+    get:
+      tags: [Search]
+      operationId: searchUsers
+      summary: Search users by username or profile name
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of users
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /search/recipes:
+    get:
+      tags: [Search]
+      operationId: searchRecipes
+      summary: Search public recipes by title or ingredient
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - name: category
+          in: query
+          description: Comma separated category slugs
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of public recipes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /ai/recipe-drafts:
+    post:
+      tags: [AI]
+      operationId: createRecipeDraft
+      summary: Let the AI write a recipe from a link, a file or a text
+      description: >-
+        The draft is not stored. The client shows it to the person, who can edit it before saving it
+        with the recipe routes or in the local library when there is no account. Send a JSON body
+        with a url or a text, or a multipart body with a file. Accepted files are images, plain text
+        files and videos. A video is analyzed through pictures taken along its length, without its sound.
+        Signed in users get a higher rate limit than anonymous callers.
+      security:
+        - bearerAuth: []
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [url]
+                  properties:
+                    url:
+                      type: string
+                      format: uri
+                      description: A web page or a YouTube video
+                - type: object
+                  required: [text]
+                  properties:
+                    text:
+                      type: string
+                      minLength: 20
+                      maxLength: 50000
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: The recipe written by the AI
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeDraft'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: The source does not contain a recipe or cannot be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          description: The AI provider failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The AI provider is not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -36,6 +860,19 @@ components:
       scheme: bearer
       bearerFormat: JWT
   responses:
+    AuthResult:
+      description: A session, or a registration token when the account does not exist yet
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: '#/components/schemas/AuthenticatedSession'
+              - $ref: '#/components/schemas/RegistrationRequired'
+            discriminator:
+              propertyName: status
+              mapping:
+                authenticated: '#/components/schemas/AuthenticatedSession'
+                registration_required: '#/components/schemas/RegistrationRequired'
     BadRequest:
       description: The request is malformed or failed validation
       content:
@@ -66,6 +903,24 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    PayloadTooLarge:
+      description: The uploaded file is too large
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnsupportedMediaType:
+      description: The uploaded file type is not accepted
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: The rate limit was reached
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
   parameters:
     Page:
       name: page
@@ -82,6 +937,27 @@ components:
         minimum: 1
         maximum: 50
         default: 20
+    UsernamePath:
+      name: username
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Username'
+    RecipeId:
+      name: recipeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SearchQuery:
+      name: q
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
   schemas:
     Error:
       type: object
@@ -109,3 +985,315 @@ components:
           type: integer
         totalPages:
           type: integer
+    Username:
+      type: string
+      pattern: '^[a-z0-9_.]{3,20}$'
+      description: Lowercase letters, digits, underscore and dot. Unique across all users.
+      example: marie_cuisine
+    Visibility:
+      type: string
+      enum: [private, public]
+    IdentityTokenRequest:
+      type: object
+      required: [idToken]
+      properties:
+        idToken:
+          type: string
+    AuthenticatedSession:
+      type: object
+      required: [status, token, user]
+      properties:
+        status:
+          type: string
+          const: authenticated
+        token:
+          type: string
+          description: Bearer token to send in the Authorization header
+        user:
+          $ref: '#/components/schemas/Me'
+    RegistrationRequired:
+      type: object
+      required: [status, registrationToken, prefill]
+      properties:
+        status:
+          type: string
+          const: registration_required
+        registrationToken:
+          type: string
+          description: Valid for 15 minutes
+        prefill:
+          type: object
+          required: [firstName, lastName]
+          properties:
+            firstName:
+              type: string
+            lastName:
+              type: string
+    RegisterRequest:
+      type: object
+      required: [registrationToken, username, firstName, lastName]
+      properties:
+        registrationToken:
+          type: string
+        username:
+          $ref: '#/components/schemas/Username'
+        profileName:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: Display name. Defaults to the first name.
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 60
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 60
+        birthDate:
+          type: [string, 'null']
+          format: date
+    UpdateMeRequest:
+      type: object
+      minProperties: 1
+      properties:
+        username:
+          $ref: '#/components/schemas/Username'
+        profileName:
+          type: string
+          minLength: 1
+          maxLength: 50
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 60
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 60
+        birthDate:
+          type: [string, 'null']
+          format: date
+    ImageUpload:
+      type: object
+      required: [image]
+      properties:
+        image:
+          type: string
+          format: binary
+          description: A JPEG, PNG, WebP or GIF image
+    UserSummary:
+      type: object
+      required: [id, username, profileName, avatarUrl, isFollowing]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          $ref: '#/components/schemas/Username'
+        profileName:
+          type: string
+        avatarUrl:
+          type: [string, 'null']
+          format: uri
+          description: Null when the person kept the default photo
+        isFollowing:
+          type: boolean
+          description: Always false for anonymous callers and for the caller itself
+    PublicProfile:
+      allOf:
+        - $ref: '#/components/schemas/UserSummary'
+        - type: object
+          required: [followersCount, followingCount, recipesCount, isSelf]
+          properties:
+            followersCount:
+              type: integer
+            followingCount:
+              type: integer
+            recipesCount:
+              type: integer
+              description: Public recipes for visitors, every recipe for the owner
+            isSelf:
+              type: boolean
+    Me:
+      type: object
+      required: [id, username, profileName, avatarUrl, firstName, lastName, birthDate, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          $ref: '#/components/schemas/Username'
+        profileName:
+          type: string
+        avatarUrl:
+          type: [string, 'null']
+          format: uri
+        firstName:
+          type: string
+        lastName:
+          type: string
+        birthDate:
+          type: [string, 'null']
+          format: date
+        createdAt:
+          type: string
+          format: date-time
+    UserList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserSummary'
+    UserPage:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserSummary'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    Category:
+      type: object
+      required: [slug, label]
+      properties:
+        slug:
+          type: string
+          example: pastry
+        label:
+          type: string
+          example: Pastry
+    Ingredient:
+      type: object
+      required: [name, quantity]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          example: Flour
+        quantity:
+          type: [string, 'null']
+          maxLength: 40
+          example: 250 g
+    RecipeContent:
+      type: object
+      required: [title, category, servings, prepTimeMinutes, ingredients, steps, sourceUrl]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        category:
+          type: string
+          description: Slug of one of the categories
+        servings:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 100
+          description: Number of people the recipe feeds
+        prepTimeMinutes:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 10080
+        ingredients:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Ingredient'
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            minLength: 1
+            maxLength: 2000
+        sourceUrl:
+          type: [string, 'null']
+          format: uri
+          maxLength: 2000
+    RecipeInput:
+      allOf:
+        - $ref: '#/components/schemas/RecipeContent'
+        - type: object
+          required: [visibility]
+          properties:
+            visibility:
+              $ref: '#/components/schemas/Visibility'
+    RecipeDraft:
+      $ref: '#/components/schemas/RecipeContent'
+    RecipeSummary:
+      type: object
+      required: [id, title, imageUrl, category, servings, prepTimeMinutes, visibility, owner, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        imageUrl:
+          type: [string, 'null']
+          format: uri
+        category:
+          type: string
+        servings:
+          type: [integer, 'null']
+        prepTimeMinutes:
+          type: [integer, 'null']
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+        owner:
+          $ref: '#/components/schemas/UserSummary'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    Recipe:
+      allOf:
+        - $ref: '#/components/schemas/RecipeSummary'
+        - type: object
+          required: [ingredients, steps, sourceUrl, isOwner, shareUrl]
+          properties:
+            ingredients:
+              type: array
+              items:
+                $ref: '#/components/schemas/Ingredient'
+            steps:
+              type: array
+              items:
+                type: string
+            sourceUrl:
+              type: [string, 'null']
+              format: uri
+            isOwner:
+              type: boolean
+            shareUrl:
+              type: [string, 'null']
+              format: uri
+              description: External share link. Only filled for the owner, null otherwise.
+    RecipePage:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecipeSummary'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    ShareLink:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+          example: http://localhost:5173/s/Vh3k9sZr1Qm2

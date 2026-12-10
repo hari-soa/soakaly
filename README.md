@@ -48,6 +48,15 @@ Backend of Soakaly, a recipe notebook where an AI writes the recipe from a link 
 
 The OpenAPI specification is `openapi.yml`. When the API runs, it is served as a raw file at `/openapi.yml` and as an interactive page at `/docs`.
 
+## API rules
+
+- Routes are served under `/api/v1`. Errors always look like `{ "error": { "code", "message", "details" } }`. Lists answer `{ "data": [], "pagination": {} }`.
+- Authenticated routes expect `Authorization: Bearer <token>`. The token comes from the Google or Apple sign in routes. When the account does not exist yet, the sign in answers `registration_required` and the account is created with the register route.
+- Using the app without an account is a client feature: recipes stay on the device. The AI draft route can be called anonymously with a stricter rate limit. Everything social (follow, share, search of people) needs an account.
+- Recipes are private by default. A recipe is readable by its owner, by the users it was shared with, by anyone holding its share link, and by everyone when it is public. Anyone else receives a `404`, never a `403`, so private recipes cannot be detected.
+- Usernames are lowercase, unique, and made of letters, digits, underscore and dot (3 to 20 characters). First name, last name and birth date are only returned to their owner.
+- The AI never saves anything. It returns a draft that the person edits before saving.
+
 ## Project structure
 
 ```
@@ -64,3 +73,4 @@ tests/             Unit tests
 ## Features
 
 - Project foundation: configuration, database connection, migrations, error handling and API docs.
+- Complete API specification in `openapi.yml`, checked by a test for references, operation ids and path parameters.
