@@ -1,6 +1,14 @@
 import type { ApiModule } from './app.js';
 import type { AppConfig } from './config/env.js';
 import type { Database } from './db/pool.js';
+import { createAiModule } from './modules/ai/ai_module.js';
+import { createAiService } from './modules/ai/ai_service.js';
+import type { AiProvider } from './modules/ai/ai_types.js';
+import { createAiProvider } from './modules/ai/providers/provider_factory.js';
+import { createSafeHttpClient } from './modules/ai/sources/safe_http_client.js';
+import type { SafeHttpClient } from './modules/ai/sources/safe_http_client.js';
+import { createFrameExtractor } from './modules/ai/sources/video_frame_extractor.js';
+import type { FrameExtractor } from './modules/ai/sources/video_frame_extractor.js';
 import { createAccountModule } from './modules/account/account_module.js';
 import { createAccountService } from './modules/account/account_service.js';
 import { createAuthModule } from './modules/auth/auth_module.js';
@@ -31,6 +39,9 @@ import { createImageUploadMiddleware } from './shared/storage/image_upload.js';
 
 export interface ExternalDependencies {
   storage: FileStorage;
+  aiProvider: AiProvider | null;
+  httpClient: SafeHttpClient;
+  frames: FrameExtractor;
   verifiers: {
     google: IdentityVerifier;
     apple: IdentityVerifier;
@@ -39,6 +50,9 @@ export interface ExternalDependencies {
 
 export const buildExternalDependencies = (config: AppConfig): ExternalDependencies => ({
   storage: createLocalFileStorage(config.uploadsDir, config.publicApiUrl),
+  aiProvider: createAiProvider(config.ai),
+  httpClient: createSafeHttpClient(),
+  frames: createFrameExtractor({ ffmpegPath: config.ffmpegPath }),
   verifiers: {
     google: createGoogleVerifier(config.googleClientId),
     apple: createAppleVerifier(config.appleClientId),
@@ -92,6 +106,12 @@ export const buildModules = (
     recipeService,
     storage: external.storage,
   });
+  const aiService = createAiService({
+    provider: external.aiProvider,
+    categories,
+    httpClient: external.httpClient,
+    frames: external.frames,
+  });
   const accountService = createAccountService({
     users,
     storage: external.storage,
@@ -106,5 +126,6 @@ export const buildModules = (
     createRecipeModule({ service: recipeService, auth, imageUpload }),
     createProfileModule(profileService, auth),
     createSearchModule(searchService, auth),
+    createAiModule({ service: aiService, auth, maxFileBytes: config.maxAiFileBytes }),
   ];
 };
