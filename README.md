@@ -43,6 +43,7 @@ Backend of Soakaly, a recipe notebook where an AI writes the recipe from a link 
 | `MAX_IMAGE_MB`, `MAX_AI_FILE_MB` | Upload size limits | `5`, `30` |
 | `GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID` | Client ids used to verify sign-in tokens | empty |
 | `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | AI provider (`anthropic` or `openai`), key and model | `anthropic`, empty, provider default |
+| `FFMPEG_PATH` | ffmpeg binary used to take pictures from uploaded videos | `ffmpeg` |
 
 ## API documentation
 
@@ -56,6 +57,8 @@ The OpenAPI specification is `openapi.yml`. When the API runs, it is served as a
 - Recipes are private by default. A recipe is readable by its owner, by the users it was shared with, by anyone holding its share link, and by everyone when it is public. Anyone else receives a `404`, never a `403`, so private recipes cannot be detected.
 - Usernames are lowercase, unique, and made of letters, digits, underscore and dot (3 to 20 characters). First name, last name and birth date are only returned to their owner.
 - The AI never saves anything. It returns a draft that the person edits before saving.
+- The AI reads web pages (structured recipe data first, then the readable text), YouTube videos (title, description and captions), images, text files and videos. A video is analyzed through up to eight pictures taken along its length, so ffmpeg must be installed on the server; its sound is not analyzed. Without `AI_API_KEY` the draft route answers `503`.
+- Links are fetched through a client that only reaches public hosts on ports 80 and 443, checks every redirect and every resolved address, and limits time and size, so the API cannot be used to reach internal services.
 
 ## Project structure
 
@@ -75,6 +78,7 @@ src/modules/follows/   Follow relations and follower lists
 src/modules/profiles/  Public profiles, follow routes and the recipes shown on a profile
 src/modules/sharing/   External share links, sharing with users and the shared with me list
 src/modules/search/    Search of users and of public recipes
+src/modules/ai/        AI recipe drafts: providers, source readers, safe http client and video frames
 src/docs/              Swagger UI router
 src/app.ts             Express application factory
 src/container.ts       Wiring of modules and dependencies
@@ -91,3 +95,4 @@ tests/                 Unit tests, with an in-memory PostgreSQL (PGlite) for dat
 - Sharing: an external share link per recipe (24 character random token, revocable, opened without an account), sharing a recipe with one or several users by username, a list of recipes shared with the caller, and a copy action for recipients. A recipient can read and copy a recipe but never change it.
 - Search: people by username or profile name (exact match first, then prefix, then contains) and public recipes by title or ingredient with a category filter. Private fields such as first and last name are never searched. Limited to 60 requests per minute per address.
 - Account: private profile fields, profile photo upload (JPEG, PNG, WebP or GIF, checked by file signature), username change and account deletion that also removes the stored images.
+- AI recipe drafts: a recipe written from a web link, a YouTube link, a pasted text, an image, a text file or a video, returned as a draft for the person to review. Open to anonymous callers (10 per hour per address) with a higher limit for signed in users (40 per hour).
