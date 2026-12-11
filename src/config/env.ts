@@ -21,6 +21,7 @@ const ENV_SCHEMA = z.object({
   AI_PROVIDER: z.enum(['anthropic', 'openai']).default('anthropic'),
   AI_API_KEY: z.string().default(''),
   AI_MODEL: z.string().default(''),
+  FFMPEG_PATH: z.string().min(1).default('ffmpeg'),
 });
 
 export interface AppConfig {
@@ -50,6 +51,7 @@ export interface AppConfig {
     apiKey: string;
     model: string;
   };
+  ffmpegPath: string;
 }
 
 const BYTES_PER_MEGABYTE = 1024 * 1024;
@@ -91,5 +93,6 @@ export const loadConfig = (source: NodeJS.ProcessEnv = process.env): AppConfig =
       apiKey: env.AI_API_KEY,
       model: env.AI_MODEL || DEFAULT_AI_MODELS[env.AI_PROVIDER],
     },
+    ffmpegPath: env.FFMPEG_PATH,
   };
 };
