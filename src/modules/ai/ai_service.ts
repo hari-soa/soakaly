@@ -1,7 +1,7 @@
 import { badRequest, serviceUnavailable } from '../../shared/errors/app_error.js';
 import type { CategoryRepository } from '../categories/category_repository.js';
 import type { RecipeContent } from '../recipes/recipe_types.js';
-import type { AiProvider, AiSource, UploadedFile } from './ai_types.js';
+import type { AiProvider, AiSource, DraftLanguage, UploadedFile } from './ai_types.js';
 import { normalizeDraft } from './recipe_draft.js';
 import { buildSystemPrompt } from './recipe_prompt.js';
 import { readUploadedFile } from './sources/file_reader.js';
@@ -11,9 +11,9 @@ import { readWebPage } from './sources/web_page_reader.js';
 import { extractYoutubeVideoId, readYoutubeVideo } from './sources/youtube_reader.js';
 
 export interface AiService {
-  fromUrl: (url: string) => Promise<RecipeContent>;
-  fromText: (text: string) => Promise<RecipeContent>;
-  fromFile: (file: UploadedFile) => Promise<RecipeContent>;
+  fromUrl: (url: string, language?: DraftLanguage) => Promise<RecipeContent>;
+  fromText: (text: string, language?: DraftLanguage) => Promise<RecipeContent>;
+  fromFile: (file: UploadedFile, language?: DraftLanguage) => Promise<RecipeContent>;
 }
 
 export interface AiServiceDependencies {
@@ -31,14 +31,14 @@ export const createAiService = ({ provider, categories, httpClient, frames }: Ai
     return provider;
   };
 
-  const writeDraft = async (sources: AiSource[], sourceUrl: string | null) => {
+  const writeDraft = async (sources: AiSource[], sourceUrl: string | null, language: DraftLanguage | undefined) => {
     const activeProvider = requireProvider();
     const slugs = (await categories.list()).map((category) => category.slug);
-    const raw = await activeProvider.generate({ system: buildSystemPrompt(slugs), sources });
+    const raw = await activeProvider.generate({ system: buildSystemPrompt(slugs, language), sources });
     return normalizeDraft(raw, slugs, sourceUrl);
   };
 
-  const fromUrl: AiService['fromUrl'] = async (rawUrl) => {
+  const fromUrl: AiService['fromUrl'] = async (rawUrl, language) => {
     requireProvider();
 
     let url: URL;
@@ -50,14 +50,14 @@ export const createAiService = ({ provider, categories, httpClient, frames }: Ai
 
     const videoId = extractYoutubeVideoId(url);
     const text = videoId ? await readYoutubeVideo(httpClient, videoId) : await readWebPage(httpClient, url.href);
-    return writeDraft([{ kind: 'text', text }], url.href);
+    return writeDraft([{ kind: 'text', text }], url.href, language);
   };
 
-  const fromText: AiService['fromText'] = async (text) => writeDraft([{ kind: 'text', text }], null);
+  const fromText: AiService['fromText'] = async (text, language) => writeDraft([{ kind: 'text', text }], null, language);
 
-  const fromFile: AiService['fromFile'] = async (file) => {
+  const fromFile: AiService['fromFile'] = async (file, language) => {
     requireProvider();
-    return writeDraft(await readUploadedFile(file, frames), null);
+    return writeDraft(await readUploadedFile(file, frames), null, language);
   };
 
   return { fromUrl, fromText, fromFile };
