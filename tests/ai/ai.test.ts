@@ -142,4 +142,38 @@ describe('POST /ai/recipe-drafts', () => {
     const user = await context.createUser();
     expect((await post().set('Authorization', user.authorization).send(body)).status).toBe(200);
   });
+
+  describe('language', () => {
+    const ENGLISH_LINE = 'Write the whole recipe in English, whatever the language of the source.';
+    const FRENCH_LINE = 'Write the whole recipe in French, whatever the language of the source.';
+    const SOURCE_LINE = 'Write the recipe in the language of the source.';
+    const TEXT = 'Mix 250 g of flour with 3 eggs and 50 cl of milk then cook the batter in a pan.';
+
+    it('writes in the source language when no language is sent', async () => {
+      await post().send({ text: TEXT });
+      expect(requests[0]?.system).toContain(SOURCE_LINE);
+    });
+
+    it('asks for English or French for a text and a link', async () => {
+      await post().send({ text: TEXT, language: 'en' });
+      await post().send({ url: 'https://example.test/crepes', language: 'fr' });
+      expect(requests[0]?.system).toContain(ENGLISH_LINE);
+      expect(requests[0]?.system).not.toContain(SOURCE_LINE);
+      expect(requests[1]?.system).toContain(FRENCH_LINE);
+    });
+
+    it('asks for the language of a file sent as multipart', async () => {
+      const response = await post().field('language', 'fr').attach('file', PNG_IMAGE, { filename: 'dish.png', contentType: 'image/png' });
+      expect(response.status).toBe(200);
+      expect(requests[0]?.system).toContain(FRENCH_LINE);
+    });
+
+    it('refuses another language and does not call the AI', async () => {
+      const json = await post().send({ text: TEXT, language: 'de' });
+      const multipart = await post().field('language', 'es').attach('file', PNG_IMAGE, { filename: 'dish.png', contentType: 'image/png' });
+      expect(json.status).toBe(400);
+      expect(multipart.status).toBe(400);
+      expect(requests).toEqual([]);
+    });
+  });
 });
