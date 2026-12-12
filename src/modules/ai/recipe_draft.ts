@@ -6,6 +6,7 @@ const MAX_TITLE_LENGTH = 120;
 const MAX_INGREDIENT_NAME_LENGTH = 120;
 const MAX_QUANTITY_LENGTH = 40;
 const MAX_STEP_LENGTH = 2000;
+const MAX_NOTES_LENGTH = 2000;
 const MAX_LIST_LENGTH = 100;
 const FALLBACK_CATEGORY = 'other';
 
@@ -71,6 +72,7 @@ export const normalizeDraft = (raw: unknown, categorySlugs: string[], sourceUrl:
     ingredients: asList(fields.ingredients, toIngredient),
     steps: asList(fields.steps, toStep),
     sourceUrl,
+    notes: asText(fields.notes, MAX_NOTES_LENGTH),
   };
 
   const parsed = RECIPE_CONTENT_SCHEMA.safeParse(draft);
