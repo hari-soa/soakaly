@@ -22,6 +22,11 @@ export interface RegistrationRequired {
   prefill: { firstName: string; lastName: string };
 }
 
+export interface RegistrationResult {
+  session: AuthenticatedSession;
+  created: boolean;
+}
+
 export interface NameHints {
   firstName?: string | undefined;
   lastName?: string | undefined;
@@ -29,7 +34,7 @@ export interface NameHints {
 
 export interface AuthService {
   signIn: (provider: IdentityProvider, idToken: string, hints?: NameHints) => Promise<AuthenticatedSession | RegistrationRequired>;
-  register: (input: RegisterInput) => Promise<AuthenticatedSession>;
+  register: (input: RegisterInput) => Promise<RegistrationResult>;
   isUsernameAvailable: (username: string) => Promise<boolean>;
 }
 
@@ -71,8 +76,9 @@ export const createAuthService = ({ users, tokens, storage, verifiers }: AuthSer
   const register: AuthService['register'] = async (input) => {
     const claims = await tokens.verifyRegistrationToken(input.registrationToken);
 
-    if (await users.findByProvider(claims.provider, claims.subject)) {
-      throw conflict('This account is already registered');
+    const existing = await users.findByProvider(claims.provider, claims.subject);
+    if (existing) {
+      return { session: await openSession(existing.id, existing), created: false };
     }
     if (!(await isUsernameAvailable(input.username))) {
       throw conflict('Username is already taken');
@@ -88,7 +94,7 @@ export const createAuthService = ({ users, tokens, storage, verifiers }: AuthSer
         lastName: input.lastName,
         birthDate: input.birthDate ?? null,
       });
-      return await openSession(user.id, user);
+      return { session: await openSession(user.id, user), created: true };
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw conflict('Username is already taken');

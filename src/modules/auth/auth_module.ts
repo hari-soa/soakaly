@@ -29,7 +29,8 @@ export const createAuthModule = (service: AuthService): ApiModule => {
 
   router.post('/register', async (req, res) => {
     const input = REGISTER_SCHEMA.parse(req.body);
-    res.status(201).json(await service.register(input));
+    const { session, created } = await service.register(input);
+    res.status(created ? 201 : 200).json(session);
   });
 
   router.get('/username-availability', async (req, res) => {

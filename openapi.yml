@@ -108,7 +108,10 @@ paths:
       tags: [Auth]
       operationId: registerAccount
       summary: Create the account after a first sign in
-      description: First name, last name and username are required. The username must be unique.
+      description: >-
+        First name, last name and username are required. The username must be unique. When the
+        identity of the registration token already has an account, nothing is created and the
+        session of that account is returned with status 200.
       requestBody:
         required: true
         content:
@@ -116,6 +119,12 @@ paths:
             schema:
               $ref: '#/components/schemas/RegisterRequest'
       responses:
+        '200':
+          description: The identity already had an account and its session is open
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticatedSession'
         '201':
           description: The account was created and a session is open
           content:
