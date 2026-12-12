@@ -9,12 +9,15 @@ export interface Database {
   ): Promise<{ rows: Row[]; rowCount: number | null }>;
 }
 
-export const createPool = (config: AppConfig): pg.Pool =>
-  new pg.Pool({
-    host: config.database.host,
-    port: config.database.port,
-    database: config.database.name,
-    user: config.database.user,
-    password: config.database.password,
-    max: 10,
-  });
+export const buildPoolSettings = (config: AppConfig): pg.PoolConfig => ({
+  host: config.database.host,
+  port: config.database.port,
+  database: config.database.name,
+  user: config.database.user,
+  password: config.database.password,
+  ssl: config.database.ssl ? { rejectUnauthorized: true } : false,
+  max: 10,
+  connectionTimeoutMillis: 10000,
+});
+
+export const createPool = (config: AppConfig): pg.Pool => new pg.Pool(buildPoolSettings(config));

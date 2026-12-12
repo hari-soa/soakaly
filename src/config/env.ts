@@ -8,6 +8,10 @@ const ENV_SCHEMA = z.object({
   DB_NAME: z.string().min(1),
   DB_USER: z.string().min(1),
   DB_PASSWORD: z.string(),
+  DB_SSL: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   JWT_TOKEN: z.string().min(32),
   JWT_EXPIRES_IN: z.string().min(2).default('30d'),
   CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
@@ -33,6 +37,7 @@ export interface AppConfig {
     name: string;
     user: string;
     password: string;
+    ssl: boolean;
   };
   jwt: {
     secret: string;
@@ -75,6 +80,7 @@ export const loadConfig = (source: NodeJS.ProcessEnv = process.env): AppConfig =
       name: env.DB_NAME,
       user: env.DB_USER,
       password: env.DB_PASSWORD,
+      ssl: env.DB_SSL,
     },
     jwt: {
       secret: env.JWT_TOKEN,
