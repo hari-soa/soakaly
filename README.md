@@ -34,6 +34,7 @@ Backend of Soakaly, a recipe notebook where an AI writes the recipe from a link 
 | `PORT` | HTTP port | `3000` |
 | `DB_HOST`, `DB_PORT` | PostgreSQL address | `localhost`, `5432` |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD` | PostgreSQL credentials | required |
+| `DB_SSL` | `true` to connect over TLS with a verified certificate, needed by hosted databases such as Neon | `false` |
 | `JWT_TOKEN` | Secret used to sign access tokens (32 characters minimum) | required |
 | `JWT_EXPIRES_IN` | Lifetime of access tokens | `30d` |
 | `CORS_ORIGIN` | Comma separated list of allowed web origins | `http://localhost:5173` |
@@ -96,3 +97,7 @@ tests/                 Unit tests, with an in-memory PostgreSQL (PGlite) for dat
 - Search: people by username or profile name (exact match first, then prefix, then contains) and public recipes by title or ingredient with a category filter. Private fields such as first and last name are never searched. Limited to 60 requests per minute per address.
 - Account: private profile fields, profile photo upload (JPEG, PNG, WebP or GIF, checked by file signature), username change and account deletion that also removes the stored images.
 - AI recipe drafts: a recipe written from a web link, a YouTube link, a pasted text, an image, a text file or a video, returned as a draft for the person to review. Open to anonymous callers (10 per hour per address) with a higher limit for signed in users (40 per hour).
+
+## Using Neon
+
+From the Neon connection string `postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require`, set `DB_HOST` to the host (the pooled one is fine), `DB_PORT=5432`, `DB_NAME` to the database, `DB_USER` and `DB_PASSWORD` to the role credentials, and `DB_SSL=true`. Then run `npm run migrate`.
