@@ -15,6 +15,7 @@ const RECIPE_SELECT = `
     r.steps,
     r.image_path AS "imagePath",
     r.source_url AS "sourceUrl",
+    r.notes,
     r.visibility,
     r.share_token AS "shareToken",
     r.created_at AS "createdAt",
@@ -57,6 +58,7 @@ const serializeContent = (content: RecipeContent) => [
   JSON.stringify(content.ingredients),
   JSON.stringify(content.steps),
   content.sourceUrl,
+  content.notes,
 ];
 
 export const createRecipeRepository = (db: Database): RecipeRepository => {
@@ -68,8 +70,8 @@ export const createRecipeRepository = (db: Database): RecipeRepository => {
   const create = async (ownerId: string, input: RecipeInput, imagePath: string | null = null) => {
     const result = await db.query<{ id: string }>(
       `INSERT INTO recipes
-         (owner_id, title, category_slug, servings, prep_time_minutes, ingredients, steps, source_url, visibility, image_path)
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, $9, $10)
+         (owner_id, title, category_slug, servings, prep_time_minutes, ingredients, steps, source_url, notes, visibility, image_path)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, $9, $10, $11)
        RETURNING id`,
       [ownerId, ...serializeContent(input), input.visibility, imagePath],
     );
@@ -80,7 +82,7 @@ export const createRecipeRepository = (db: Database): RecipeRepository => {
     const result = await db.query(
       `UPDATE recipes
        SET title = $2, category_slug = $3, servings = $4, prep_time_minutes = $5,
-           ingredients = $6::jsonb, steps = $7::jsonb, source_url = $8, visibility = $9, updated_at = now()
+           ingredients = $6::jsonb, steps = $7::jsonb, source_url = $8, notes = $9, visibility = $10, updated_at = now()
        WHERE id = $1`,
       [id, ...serializeContent(input), input.visibility],
     );
