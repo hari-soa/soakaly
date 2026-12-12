@@ -44,7 +44,8 @@ Backend of Soakaly, a recipe notebook where an AI writes the recipe from a link 
 | `MAX_IMAGE_MB`, `MAX_AI_FILE_MB` | Upload size limits | `5`, `30` |
 | `GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID` | Client ids used to verify sign-in tokens. Each one is optional: a provider without its id answers `503` and the rest of the API runs normally | empty |
 | `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | AI provider (`anthropic` or `openai`), key and model. All are optional: without a key the draft route answers `503` and the rest of the API runs normally | `anthropic`, empty, provider default |
-| `FFMPEG_PATH` | ffmpeg binary used to take pictures from uploaded videos | `ffmpeg` |
+| `TRANSCRIPTION_API_KEY`, `TRANSCRIPTION_MODEL` | Optional speech to text (OpenAI `/v1/audio/transcriptions`) used to read the sound of uploaded videos. Without a key the sound is ignored and nothing else changes | empty, `whisper-1` |
+| `FFMPEG_PATH` | ffmpeg binary used to take pictures and sound from uploaded videos | `ffmpeg` |
 
 ## API documentation
 
@@ -58,7 +59,7 @@ The OpenAPI specification is `openapi.yml`. When the API runs, it is served as a
 - Recipes are private by default. A recipe is readable by its owner, by the users it was shared with, by anyone holding its share link, and by everyone when it is public. Anyone else receives a `404`, never a `403`, so private recipes cannot be detected.
 - Usernames are lowercase, unique, and made of letters, digits, underscore and dot (3 to 20 characters). First name, last name and birth date are only returned to their owner.
 - The AI never saves anything. It returns a draft that the person edits before saving.
-- The AI reads web pages (structured recipe data first, then the readable text), YouTube videos (title, description and captions), images, text files and videos. A video is analyzed through up to eight pictures taken along its length, so ffmpeg must be installed on the server; its sound is not analyzed. Without `AI_API_KEY` the draft route answers `503`.
+- The AI reads web pages (structured recipe data first, then the readable text), YouTube videos (title, description and captions, the automatic ones included), images, text files and videos. A video is analyzed through up to eight pictures taken along its length, so ffmpeg must be installed on the server; its sound (up to 20 minutes) is also written down when `TRANSCRIPTION_API_KEY` is set, and a video without sound or a failing speech service only means that the pictures are read alone. Without `AI_API_KEY` the draft route answers `503`.
 - Links are fetched through a client that only reaches public hosts on ports 80 and 443, checks every redirect and every resolved address, and limits time and size, so the API cannot be used to reach internal services.
 
 ## Project structure
