@@ -43,7 +43,7 @@ Backend of Soakaly, a recipe notebook where an AI writes the recipe from a link 
 | `UPLOADS_DIR` | Folder where uploaded images are stored | `uploads` |
 | `MAX_IMAGE_MB`, `MAX_AI_FILE_MB` | Upload size limits | `5`, `30` |
 | `GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID` | Client ids used to verify sign-in tokens. Each one is optional: a provider without its id answers `503` and the rest of the API runs normally | empty |
-| `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | AI provider (`anthropic` or `openai`), key and model | `anthropic`, empty, provider default |
+| `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | AI provider (`anthropic` or `openai`), key and model. All are optional: without a key the draft route answers `503` and the rest of the API runs normally | `anthropic`, empty, provider default |
 | `FFMPEG_PATH` | ffmpeg binary used to take pictures from uploaded videos | `ffmpeg` |
 
 ## API documentation
