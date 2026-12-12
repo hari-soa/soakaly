@@ -39,4 +39,13 @@ describe('loadConfig', () => {
   it('rejects missing database settings', () => {
     expect(() => loadConfig({ JWT_TOKEN: TEST_ENV.JWT_TOKEN })).toThrow();
   });
+
+  it('disables database tls by default and enables it on request', () => {
+    expect(buildTestConfig().database.ssl).toBe(false);
+    expect(buildTestConfig({ DB_SSL: 'true' }).database.ssl).toBe(true);
+  });
+
+  it('rejects an invalid tls flag', () => {
+    expect(() => buildTestConfig({ DB_SSL: 'maybe' })).toThrow();
+  });
 });
