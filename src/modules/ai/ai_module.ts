@@ -6,6 +6,7 @@ import type { ApiModule } from '../../app.js';
 import type { AuthMiddleware } from '../../shared/auth/auth_middleware.js';
 import { badRequest } from '../../shared/errors/app_error.js';
 import { createRateLimiter } from '../../shared/middleware/rate_limit.js';
+import { DRAFT_LANGUAGES } from './ai_types.js';
 import type { AiService } from './ai_service.js';
 
 const RATE_WINDOW_MS = 60 * 60 * 1000;
@@ -13,8 +14,11 @@ const ANONYMOUS_RATE_LIMIT = 10;
 const SIGNED_IN_RATE_LIMIT = 40;
 const FILE_FIELD_NAME = 'file';
 
+const LANGUAGE_SCHEMA = z.enum(DRAFT_LANGUAGES).optional();
+
 const DRAFT_BODY_SCHEMA = z
   .object({
+    language: LANGUAGE_SCHEMA,
     url: z.string().trim().min(1).max(2000).optional(),
     text: z.string().trim().min(20).max(50000).optional(),
   })
@@ -39,16 +43,20 @@ export const createAiModule = ({ service, auth, maxFileBytes }: AiModuleDependen
 
   router.post('/recipe-drafts', auth.optionalAuth, limiter, upload, async (req, res) => {
     if (req.file) {
-      res.json(await service.fromFile(req.file));
+      const fileLanguage = LANGUAGE_SCHEMA.safeParse(req.body?.language);
+      if (!fileLanguage.success) {
+        throw badRequest('The language must be en or fr', fileLanguage.error.issues);
+      }
+      res.json(await service.fromFile(req.file, fileLanguage.data));
       return;
     }
 
     const parsed = DRAFT_BODY_SCHEMA.safeParse(req.body ?? {});
     if (!parsed.success) {
-      throw badRequest('Send a url, a text or a file', parsed.error.issues);
+      throw badRequest('Send a url, a text or a file, and a language that is en or fr', parsed.error.issues);
     }
-    const { url, text } = parsed.data;
-    res.json(url ? await service.fromUrl(url) : await service.fromText(text as string));
+    const { url, text, language } = parsed.data;
+    res.json(url ? await service.fromUrl(url, language) : await service.fromText(text as string, language));
   });
 
   return { path: '/ai', router };
