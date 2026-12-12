@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.9"
   },
   "scripts": {
     "dev": "tsx watch --env-file=.env src/server.ts",
     "build": "tsc -p tsconfig.build.json",
-    "start": "node --env-file=.env dist/server.js",
-    "migrate": "tsx --env-file=.env src/db/migrate_cli.ts",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "migrate": "tsx --env-file-if-exists=.env src/db/migrate_cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
