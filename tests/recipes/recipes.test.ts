@@ -56,12 +56,31 @@ describe('create recipe', () => {
       visibility: 'private',
       imageUrl: null,
       sourceUrl: null,
+      notes: null,
       isOwner: true,
       shareUrl: null,
       owner: { username: 'owner_name', isFollowing: false },
     });
     expect(response.body.ingredients).toHaveLength(2);
     expect(response.body.steps).toHaveLength(3);
+  });
+
+  it('keeps the optional notes', async () => {
+    const response = await request(context.app)
+      .post('/api/v1/recipes')
+      .set('Authorization', owner.authorization)
+      .send(buildRecipeInput({ notes: 'Better the next day.' }));
+
+    expect(response.status).toBe(201);
+    expect(response.body.notes).toBe('Better the next day.');
+  });
+
+  it('accepts a recipe without the notes field', async () => {
+    const { notes: _notes, ...withoutNotes } = buildRecipeInput();
+    const response = await request(context.app).post('/api/v1/recipes').set('Authorization', owner.authorization).send(withoutNotes);
+
+    expect(response.status).toBe(201);
+    expect(response.body.notes).toBeNull();
   });
 
   it('requires authentication', async () => {
@@ -200,10 +219,10 @@ describe('update recipe', () => {
     const response = await request(context.app)
       .put(`/api/v1/recipes/${id}`)
       .set('Authorization', owner.authorization)
-      .send(buildRecipeInput({ title: 'Better cake', visibility: 'public', servings: null }));
+      .send(buildRecipeInput({ title: 'Better cake', visibility: 'public', servings: null, notes: 'Use dark chocolate.' }));
 
     expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({ title: 'Better cake', visibility: 'public', servings: null });
+    expect(response.body).toMatchObject({ title: 'Better cake', visibility: 'public', servings: null, notes: 'Use dark chocolate.' });
   });
 
   it('answers 404 to someone else and keeps the recipe untouched', async () => {
@@ -285,7 +304,7 @@ describe('recipe picture', () => {
 
 describe('copy recipe', () => {
   it('copies a public recipe into a private recipe of the caller with its picture', async () => {
-    const { id } = await createRecipe(owner, { visibility: 'public', sourceUrl: 'https://example.com/cake' });
+    const { id } = await createRecipe(owner, { visibility: 'public', sourceUrl: 'https://example.com/cake', notes: 'Serve warm.' });
     await request(context.app).put(`/api/v1/recipes/${id}/image`).set('Authorization', owner.authorization).attach('image', PNG_IMAGE, 'poster.png');
 
     const response = await request(context.app).post(`/api/v1/recipes/${id}/copy`).set('Authorization', stranger.authorization);
@@ -295,6 +314,7 @@ describe('copy recipe', () => {
       title: 'Chocolate cake',
       visibility: 'private',
       sourceUrl: 'https://example.com/cake',
+      notes: 'Serve warm.',
       isOwner: true,
       owner: { username: 'stranger_name' },
     });

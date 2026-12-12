@@ -1199,7 +1199,7 @@ components:
           example: 250 g
     RecipeContent:
       type: object
-      required: [title, category, servings, prepTimeMinutes, ingredients, steps, sourceUrl]
+      required: [title, category, servings, prepTimeMinutes, ingredients, steps, sourceUrl, notes]
       properties:
         title:
           type: string
@@ -1235,6 +1235,10 @@ components:
           type: [string, 'null']
           format: uri
           maxLength: 2000
+        notes:
+          type: [string, 'null']
+          maxLength: 2000
+          description: Optional tips and remarks. Empty text is stored as null and the field may be omitted on input.
     RecipeInput:
       allOf:
         - $ref: '#/components/schemas/RecipeContent'
@@ -1281,7 +1285,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/RecipeSummary'
         - type: object
-          required: [ingredients, steps, sourceUrl, isOwner, shareUrl]
+          required: [ingredients, steps, sourceUrl, notes, isOwner, shareUrl]
           properties:
             ingredients:
               type: array
@@ -1294,6 +1298,8 @@ components:
             sourceUrl:
               type: [string, 'null']
               format: uri
+            notes:
+              type: [string, 'null']
             isOwner:
               type: boolean
             shareUrl:

@@ -147,6 +147,7 @@ export const createRecipeService = ({
           ingredients: source.ingredients,
           steps: source.steps,
           sourceUrl: source.sourceUrl,
+          notes: source.notes,
           visibility: 'private',
         },
         copiedImagePath,

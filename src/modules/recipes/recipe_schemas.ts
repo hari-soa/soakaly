@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 const MAX_SEARCH_TEXT_LENGTH = 100;
 const MAX_CATEGORY_FILTERS = 20;
+const MAX_NOTES_LENGTH = 2000;
 
 const isWebUrl = (value: string): boolean => {
   try {
@@ -32,6 +33,13 @@ export const SOURCE_URL_SCHEMA = z
   .nullish()
   .transform((value) => value ?? null);
 
+export const NOTES_SCHEMA = z
+  .string()
+  .trim()
+  .max(MAX_NOTES_LENGTH)
+  .nullish()
+  .transform((value) => value || null);
+
 export const RECIPE_CONTENT_SCHEMA = z.object({
   title: z.string().trim().min(1).max(120),
   category: z.string().min(1).max(40),
@@ -40,6 +48,7 @@ export const RECIPE_CONTENT_SCHEMA = z.object({
   ingredients: z.array(INGREDIENT_SCHEMA).min(1).max(100),
   steps: z.array(z.string().trim().min(1).max(2000)).min(1).max(100),
   sourceUrl: SOURCE_URL_SCHEMA,
+  notes: NOTES_SCHEMA,
 });
 
 export const RECIPE_INPUT_SCHEMA = RECIPE_CONTENT_SCHEMA.extend({

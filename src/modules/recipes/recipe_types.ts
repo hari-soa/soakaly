@@ -15,6 +15,7 @@ export interface RecipeContent {
   ingredients: Ingredient[];
   steps: string[];
   sourceUrl: string | null;
+  notes: string | null;
 }
 
 export interface RecipeInput extends RecipeContent {
@@ -51,6 +52,7 @@ export interface RecipeResponse extends RecipeSummaryResponse {
   ingredients: Ingredient[];
   steps: string[];
   sourceUrl: string | null;
+  notes: string | null;
   isOwner: boolean;
   shareUrl: string | null;
 }

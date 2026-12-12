@@ -27,6 +27,7 @@ describe('recipe input schema', () => {
       ],
       steps: ['Mix'],
       sourceUrl: null,
+      notes: null,
       visibility: 'public',
     });
   });
@@ -42,8 +43,14 @@ describe('recipe input schema', () => {
     ['an unknown visibility', { visibility: 'friends' }],
     ['a javascript source', { sourceUrl: 'javascript:alert(1)' }],
     ['a text source', { sourceUrl: 'not a url' }],
+    ['too long notes', { notes: 'a'.repeat(2001) }],
   ])('refuses %s', (_label, overrides) => {
     expect(RECIPE_INPUT_SCHEMA.safeParse({ ...buildRecipeInput(), ...overrides }).success).toBe(false);
+  });
+
+  it('trims the notes and turns blank notes into null', () => {
+    expect(RECIPE_INPUT_SCHEMA.parse(buildRecipeInput({ notes: '  Keep it cold.  ' })).notes).toBe('Keep it cold.');
+    expect(RECIPE_INPUT_SCHEMA.parse(buildRecipeInput({ notes: '   ' })).notes).toBeNull();
   });
 
   it('accepts an https source', () => {

@@ -10,6 +10,7 @@ const VALID = {
   prepTimeMinutes: 20.4,
   ingredients: [{ name: 'Flour', quantity: '250 g' }, 'Eggs', { name: 'Milk', quantity: 500 }],
   steps: ['Mix.', { text: 'Rest the batter.' }, 'Cook.'],
+  notes: '  Rest the batter for an hour.  ',
 };
 
 describe('normalizeDraft', () => {
@@ -26,7 +27,14 @@ describe('normalizeDraft', () => {
       ],
       steps: ['Mix.', 'Rest the batter.', 'Cook.'],
       sourceUrl: 'https://example.test/crepes',
+      notes: 'Rest the batter for an hour.',
     });
+  });
+
+  it('keeps the notes empty when the model gives none', () => {
+    const { notes: _notes, ...withoutNotes } = VALID;
+    expect(normalizeDraft(withoutNotes, SLUGS, null).notes).toBeNull();
+    expect(normalizeDraft({ ...VALID, notes: 42 }, SLUGS, null).notes).toBeNull();
   });
 
   it('falls back to other for unknown categories and nulls bad numbers', () => {
