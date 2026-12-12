@@ -106,7 +106,7 @@ export const loadConfig = (source: NodeJS.ProcessEnv = process.env): AppConfig =
       model: env.AI_MODEL || DEFAULT_AI_MODELS[env.AI_PROVIDER],
     },
     transcription: {
-      apiKey: env.TRANSCRIPTION_API_KEY,
+      apiKey: env.TRANSCRIPTION_API_KEY || (env.AI_PROVIDER === 'openai' ? env.AI_API_KEY : ''),
       model: env.TRANSCRIPTION_MODEL,
     },
     ffmpegPath: env.FFMPEG_PATH,

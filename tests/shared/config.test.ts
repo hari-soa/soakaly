@@ -24,6 +24,12 @@ describe('loadConfig', () => {
     expect(buildTestConfig({ TRANSCRIPTION_API_KEY: 'k', TRANSCRIPTION_MODEL: 'm' }).transcription).toEqual({ apiKey: 'k', model: 'm' });
   });
 
+  it('reuses the OpenAI key for the sound transcription unless another key is given', () => {
+    expect(buildTestConfig({ AI_PROVIDER: 'openai', AI_API_KEY: 'openai-key' }).transcription.apiKey).toBe('openai-key');
+    expect(buildTestConfig({ AI_PROVIDER: 'openai', AI_API_KEY: 'openai-key', TRANSCRIPTION_API_KEY: 'other' }).transcription.apiKey).toBe('other');
+    expect(buildTestConfig({ AI_PROVIDER: 'anthropic', AI_API_KEY: 'claude-key' }).transcription.apiKey).toBe('');
+  });
+
   it('keeps an explicit model and splits cors origins', () => {
     const config = buildTestConfig({ AI_MODEL: 'custom-model', CORS_ORIGIN: 'http://a.test, http://b.test' });
 
