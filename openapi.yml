@@ -797,6 +797,8 @@ paths:
         with the recipe routes or in the local library when there is no account. Send a JSON body
         with a url or a text, or a multipart body with a file. Accepted files are images, plain text
         files and videos. A video is analyzed through pictures taken along its length, without its sound.
+        The optional language, en or fr, is the language the recipe is written in, whatever the
+        language of the source. Without it the recipe is written in the language of the source.
         Signed in users get a higher rate limit than anonymous callers.
       security:
         - bearerAuth: []
@@ -810,6 +812,8 @@ paths:
                 - type: object
                   required: [url]
                   properties:
+                    language:
+                      $ref: '#/components/schemas/DraftLanguage'
                     url:
                       type: string
                       format: uri
@@ -817,6 +821,8 @@ paths:
                 - type: object
                   required: [text]
                   properties:
+                    language:
+                      $ref: '#/components/schemas/DraftLanguage'
                     text:
                       type: string
                       minLength: 20
@@ -826,6 +832,8 @@ paths:
               type: object
               required: [file]
               properties:
+                language:
+                  $ref: '#/components/schemas/DraftLanguage'
                 file:
                   type: string
                   format: binary
@@ -1235,6 +1243,10 @@ components:
           properties:
             visibility:
               $ref: '#/components/schemas/Visibility'
+    DraftLanguage:
+      type: string
+      enum: [en, fr]
+      description: Language the AI writes the recipe in
     RecipeDraft:
       $ref: '#/components/schemas/RecipeContent'
     RecipeSummary:
