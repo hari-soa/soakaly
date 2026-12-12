@@ -11,6 +11,7 @@ export const buildRecipeInput = (overrides: Partial<RecipeInput> = {}): RecipeIn
   ],
   steps: ['Melt the chocolate.', 'Whisk the eggs.', 'Bake for 25 minutes.'],
   sourceUrl: null,
+  notes: null,
   visibility: 'private',
   ...overrides,
 });
