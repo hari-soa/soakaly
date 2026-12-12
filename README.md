@@ -101,3 +101,7 @@ tests/                 Unit tests, with an in-memory PostgreSQL (PGlite) for dat
 ## Using Neon
 
 From the Neon connection string `postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require`, set `DB_HOST` to the host (the pooled one is fine), `DB_PORT=5432`, `DB_NAME` to the database, `DB_USER` and `DB_PASSWORD` to the role credentials, and `DB_SSL=true`. Then run `npm run migrate`.
+
+## Deploying on a host without a `.env` file
+
+`npm start` and `npm run migrate` read `.env` only when the file exists, so a host such as Render can provide every variable from its own environment settings and no file is needed. Set the variables of the table above in the host, use `npm install && npm run build` as the build command and `npm start` as the start command, and run `npm run migrate` once against the database. Node 22.9 or newer is required.
