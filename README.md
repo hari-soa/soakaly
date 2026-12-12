@@ -44,7 +44,7 @@ Backend of Soakaly, a recipe notebook where an AI writes the recipe from a link 
 | `MAX_IMAGE_MB`, `MAX_AI_FILE_MB` | Upload size limits | `5`, `30` |
 | `GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID` | Client ids used to verify sign-in tokens. Each one is optional: a provider without its id answers `503` and the rest of the API runs normally | empty |
 | `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | AI provider (`anthropic` or `openai`), key and model. All are optional: without a key the draft route answers `503` and the rest of the API runs normally | `anthropic`, empty, provider default |
-| `TRANSCRIPTION_API_KEY`, `TRANSCRIPTION_MODEL` | Optional speech to text (OpenAI `/v1/audio/transcriptions`) used to read the sound of uploaded videos. Without a key the sound is ignored and nothing else changes | empty, `whisper-1` |
+| `TRANSCRIPTION_API_KEY`, `TRANSCRIPTION_MODEL` | Optional speech to text (OpenAI `/v1/audio/transcriptions`) used to read the sound of uploaded videos. With `AI_PROVIDER=openai` the `AI_API_KEY` is used when this key is empty, so one OpenAI key is enough. Without a key the sound is ignored and nothing else changes | empty, `whisper-1` |
 | `FFMPEG_PATH` | ffmpeg binary used to take pictures and sound from uploaded videos | `ffmpeg` |
 
 ## API documentation
