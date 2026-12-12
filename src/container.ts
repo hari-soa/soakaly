@@ -7,6 +7,8 @@ import type { AiProvider } from './modules/ai/ai_types.js';
 import { createAiProvider } from './modules/ai/providers/provider_factory.js';
 import { createSafeHttpClient } from './modules/ai/sources/safe_http_client.js';
 import type { SafeHttpClient } from './modules/ai/sources/safe_http_client.js';
+import { createAudioTranscriber } from './modules/ai/sources/audio_transcriber.js';
+import type { AudioTranscriber } from './modules/ai/sources/audio_transcriber.js';
 import { createFrameExtractor } from './modules/ai/sources/video_frame_extractor.js';
 import type { FrameExtractor } from './modules/ai/sources/video_frame_extractor.js';
 import { createAccountModule } from './modules/account/account_module.js';
@@ -42,6 +44,7 @@ export interface ExternalDependencies {
   aiProvider: AiProvider | null;
   httpClient: SafeHttpClient;
   frames: FrameExtractor;
+  sound: AudioTranscriber;
   verifiers: {
     google: IdentityVerifier;
     apple: IdentityVerifier;
@@ -53,6 +56,7 @@ export const buildExternalDependencies = (config: AppConfig): ExternalDependenci
   aiProvider: createAiProvider(config.ai),
   httpClient: createSafeHttpClient(),
   frames: createFrameExtractor({ ffmpegPath: config.ffmpegPath }),
+  sound: createAudioTranscriber({ ...config.transcription, ffmpegPath: config.ffmpegPath }),
   verifiers: {
     google: createGoogleVerifier(config.googleClientId),
     apple: createAppleVerifier(config.appleClientId),
@@ -111,6 +115,7 @@ export const buildModules = (
     categories,
     httpClient: external.httpClient,
     frames: external.frames,
+    sound: external.sound,
   });
   const accountService = createAccountService({
     users,

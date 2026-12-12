@@ -1,8 +1,10 @@
 import { payloadTooLarge, unprocessable, unsupportedMediaType } from '../../../shared/errors/app_error.js';
 import { detectImageExtension } from '../../../shared/storage/image_upload.js';
 import type { AiSource, UploadedFile } from '../ai_types.js';
+import type { AudioTranscriber } from './audio_transcriber.js';
 import type { FrameExtractor } from './video_frame_extractor.js';
 
+const SPOKEN_INTRO = 'Transcript of the sound of the video:';
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_TEXT_LENGTH = 50000;
 const MIN_TEXT_LENGTH = 20;
@@ -31,7 +33,7 @@ export const looksLikeText = (file: UploadedFile): boolean => {
   return hasTextHint && !file.buffer.includes(0);
 };
 
-export const readUploadedFile = async (file: UploadedFile, frames: FrameExtractor): Promise<AiSource[]> => {
+export const readUploadedFile = async (file: UploadedFile, frames: FrameExtractor, sound: AudioTranscriber): Promise<AiSource[]> => {
   const imageExtension = detectImageExtension(file.buffer);
   if (imageExtension) {
     if (file.buffer.length > MAX_IMAGE_BYTES) {
@@ -42,7 +44,9 @@ export const readUploadedFile = async (file: UploadedFile, frames: FrameExtracto
 
   if (looksLikeVideo(file)) {
     const pictures = await frames.extract(file.buffer);
-    return pictures.map((picture) => ({ kind: 'image', mimeType: 'image/jpeg', base64: picture.toString('base64') }));
+    const spoken = await sound.transcribe(file.buffer);
+    const images: AiSource[] = pictures.map((picture) => ({ kind: 'image', mimeType: 'image/jpeg', base64: picture.toString('base64') }));
+    return spoken ? [{ kind: 'text', text: `${SPOKEN_INTRO}\n${spoken}` }, ...images] : images;
   }
 
   if (looksLikeText(file)) {

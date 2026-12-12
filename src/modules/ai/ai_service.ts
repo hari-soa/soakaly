@@ -6,6 +6,7 @@ import { normalizeDraft } from './recipe_draft.js';
 import { buildSystemPrompt } from './recipe_prompt.js';
 import { readUploadedFile } from './sources/file_reader.js';
 import type { SafeHttpClient } from './sources/safe_http_client.js';
+import type { AudioTranscriber } from './sources/audio_transcriber.js';
 import type { FrameExtractor } from './sources/video_frame_extractor.js';
 import { readWebPage } from './sources/web_page_reader.js';
 import { extractYoutubeVideoId, readYoutubeVideo } from './sources/youtube_reader.js';
@@ -21,9 +22,10 @@ export interface AiServiceDependencies {
   categories: CategoryRepository;
   httpClient: SafeHttpClient;
   frames: FrameExtractor;
+  sound: AudioTranscriber;
 }
 
-export const createAiService = ({ provider, categories, httpClient, frames }: AiServiceDependencies): AiService => {
+export const createAiService = ({ provider, categories, httpClient, frames, sound }: AiServiceDependencies): AiService => {
   const requireProvider = (): AiProvider => {
     if (!provider) {
       throw serviceUnavailable('AI recipe import is not configured');
@@ -57,7 +59,7 @@ export const createAiService = ({ provider, categories, httpClient, frames }: Ai
 
   const fromFile: AiService['fromFile'] = async (file, language) => {
     requireProvider();
-    return writeDraft(await readUploadedFile(file, frames), null, language);
+    return writeDraft(await readUploadedFile(file, frames, sound), null, language);
   };
 
   return { fromUrl, fromText, fromFile };

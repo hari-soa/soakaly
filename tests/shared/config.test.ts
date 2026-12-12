@@ -19,6 +19,11 @@ describe('loadConfig', () => {
     expect(config.ai.model).toBe('gpt-4o');
   });
 
+  it('turns the sound transcription off by default and reads its settings', () => {
+    expect(buildTestConfig().transcription).toEqual({ apiKey: '', model: 'whisper-1' });
+    expect(buildTestConfig({ TRANSCRIPTION_API_KEY: 'k', TRANSCRIPTION_MODEL: 'm' }).transcription).toEqual({ apiKey: 'k', model: 'm' });
+  });
+
   it('keeps an explicit model and splits cors origins', () => {
     const config = buildTestConfig({ AI_MODEL: 'custom-model', CORS_ORIGIN: 'http://a.test, http://b.test' });
 

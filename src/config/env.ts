@@ -25,6 +25,8 @@ const ENV_SCHEMA = z.object({
   AI_PROVIDER: z.enum(['anthropic', 'openai']).default('anthropic'),
   AI_API_KEY: z.string().default(''),
   AI_MODEL: z.string().default(''),
+  TRANSCRIPTION_API_KEY: z.string().default(''),
+  TRANSCRIPTION_MODEL: z.string().min(1).default('whisper-1'),
   FFMPEG_PATH: z.string().min(1).default('ffmpeg'),
 });
 
@@ -53,6 +55,10 @@ export interface AppConfig {
   appleClientId: string;
   ai: {
     provider: 'anthropic' | 'openai';
+    apiKey: string;
+    model: string;
+  };
+  transcription: {
     apiKey: string;
     model: string;
   };
@@ -98,6 +104,10 @@ export const loadConfig = (source: NodeJS.ProcessEnv = process.env): AppConfig =
       provider: env.AI_PROVIDER,
       apiKey: env.AI_API_KEY,
       model: env.AI_MODEL || DEFAULT_AI_MODELS[env.AI_PROVIDER],
+    },
+    transcription: {
+      apiKey: env.TRANSCRIPTION_API_KEY,
+      model: env.TRANSCRIPTION_MODEL,
     },
     ffmpegPath: env.FFMPEG_PATH,
   };
