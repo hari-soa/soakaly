@@ -42,6 +42,7 @@ export const toRecipeResponse = (record: RecipeRecord, storage: FileStorage, con
     ingredients: record.ingredients,
     steps: record.steps,
     sourceUrl: record.sourceUrl,
+    notes: record.notes,
     isOwner,
     shareUrl: isOwner ? (context.shareUrl ?? null) : null,
   };
