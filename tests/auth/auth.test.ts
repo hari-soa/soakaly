@@ -133,13 +133,30 @@ describe('register', () => {
     expect(response.status).toBe(409);
   });
 
-  it('refuses to register the same account twice', async () => {
+  it('signs in the existing account when the same identity registers again', async () => {
     const registrationToken = await startRegistration();
-    await request(context.app).post('/api/v1/auth/register').send({ registrationToken, ...REGISTRATION });
+    const first = await request(context.app).post('/api/v1/auth/register').send({ registrationToken, ...REGISTRATION });
 
-    const response = await request(context.app)
+    const second = await request(context.app)
       .post('/api/v1/auth/register')
       .send({ registrationToken, ...REGISTRATION, username: 'another_name' });
+
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(200);
+    expect(second.body.status).toBe('authenticated');
+    expect(second.body.user.id).toBe(first.body.user.id);
+    expect(second.body.user.username).toBe(REGISTRATION.username);
+    expect(await request(context.app).get('/api/v1/auth/username-availability').query({ username: 'another_name' })).toMatchObject({
+      body: { available: true },
+    });
+  });
+
+  it('keeps refusing a username that belongs to another account', async () => {
+    const firstToken = await startRegistration();
+    await request(context.app).post('/api/v1/auth/register').send({ registrationToken: firstToken, ...REGISTRATION });
+    const otherToken = await startRegistration('g-2', 'Pierre', 'Curie');
+
+    const response = await request(context.app).post('/api/v1/auth/register').send({ registrationToken: otherToken, ...REGISTRATION });
 
     expect(response.status).toBe(409);
   });
