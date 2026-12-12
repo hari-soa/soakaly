@@ -1,3 +1,7 @@
+export const DRAFT_LANGUAGES = ['en', 'fr'] as const;
+
+export type DraftLanguage = (typeof DRAFT_LANGUAGES)[number];
+
 export type AiSource =
   | { kind: 'text'; text: string }
   | { kind: 'image'; mimeType: string; base64: string };
